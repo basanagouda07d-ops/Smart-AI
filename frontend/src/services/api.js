@@ -1,10 +1,17 @@
 import axios from 'axios';
 import { diseasesData } from '../data/diseasesData';
 
+const PRODUCTION_API_URL = 'https://onion-disease-api.onrender.com';
+const isLocalBrowser =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
 const RAW_VITE_API_URL = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
 export const API_BASE_URL =
   RAW_VITE_API_URL ||
-  (typeof window !== 'undefined' && window.location.port === '5173' ? '' : 'http://127.0.0.1:8000');
+  (isLocalBrowser
+    ? (window.location.port === '5173' ? '' : 'http://127.0.0.1:8000')
+    : PRODUCTION_API_URL);
 
 /**
  * Resolves a backend-relative upload path (e.g. /uploads/scan.jpg) or full URL
@@ -23,7 +30,7 @@ export function resolveBackendAssetUrl(assetPath, fallback = '/images/hero-onion
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 45000,
+  timeout: 65000,
   headers: {
     'Accept': 'application/json',
   }

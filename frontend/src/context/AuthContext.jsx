@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { isValidGmail } from '../utils/validators';
-import { authLogin, authAdminLogin, authRegister, authGoogle, authGetMe } from '../services/api';
+import { authLogin, authAdminLogin, authRegister, authGoogle, authGetMe, API_BASE_URL } from '../services/api';
 
 const AuthContext = createContext(null);
 
@@ -29,8 +29,11 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Initialize stored session and verify JWT with backend on mount
+  // Warm up backend API (helps wake Render free/sleeping instances before login) and verify JWT on mount
   useEffect(() => {
+    if (API_BASE_URL) {
+      fetch(`${API_BASE_URL}/health`, { mode: 'cors' }).catch(() => {});
+    }
     async function verifyStoredSession() {
       const token = localStorage.getItem('agriai_jwt_token');
       const cachedSession = localStorage.getItem('agriai_active_session');
