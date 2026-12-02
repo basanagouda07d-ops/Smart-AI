@@ -12,9 +12,9 @@ services:
       - key: DATA_DIR
         value: /data
       - key: FRONTEND_URL
-        sync: false # Set to your deployed Vercel/Netlify URL, e.g. https://agriai.vercel.app
+        value: https://onion-disease-detector.vercel.app
       - key: ALLOWED_ORIGINS
-        sync: false # Comma-separated origins, e.g. https://agriai.vercel.app
+        value: https://onion-disease-detector.vercel.app
       - key: JWT_SECRET
         generateValue: true
       - key: PASSWORD_SALT

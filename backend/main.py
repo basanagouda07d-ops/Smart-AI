@@ -36,12 +36,21 @@ load_dotenv(os.path.join(_backend_dir, "..", ".env"))
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
 os.environ.setdefault("TF_ENABLE_ONEDNN_OPTS", "0")
 
-FRONTEND_URL = (os.getenv("FRONTEND_URL") or "http://localhost:5173").strip().rstrip("/")
+LIVE_FRONTEND_URL = "https://onion-disease-detector.vercel.app"
+FRONTEND_URL = (
+    os.getenv("FRONTEND_URL")
+    or (LIVE_FRONTEND_URL if os.getenv("RENDER") else "http://localhost:5173")
+).strip().rstrip("/")
 _raw_origins = (os.getenv("ALLOWED_ORIGINS") or "").strip()
 if _raw_origins:
     CORS_ORIGINS = [o.strip().rstrip("/") for o in _raw_origins.split(",") if o.strip()]
 else:
-    CORS_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173", FRONTEND_URL, "*"]
+    CORS_ORIGINS = list(dict.fromkeys([
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        LIVE_FRONTEND_URL,
+        FRONTEND_URL,
+    ]))
 
 app = FastAPI(
     title="AgriAI Onion Disease Detection Backend API",
@@ -49,10 +58,11 @@ app = FastAPI(
     version="4.0.0"
 )
 
-# Enable CORS for configured frontend origins
+# Enable CORS for configured frontend origins & Vercel preview subdomains
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
+    allow_origin_regex=r"^https://onion-disease-detector(-[a-z0-9-]+)?\.vercel\.app$",
     allow_credentials=("*" not in CORS_ORIGINS),
     allow_methods=["*"],
     allow_headers=["*"],
