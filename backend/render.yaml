@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: agriai-onion-backend
+    runtime: docker
+    plan: standard # Requires >=2GB RAM for TensorFlow + dual MobileNetV2 models
+    healthCheckPath: /health
+    disk:
+      name: agriai-data
+      mountPath: /data
+      sizeGB: 5
+    envVars:
+      - key: DATA_DIR
+        value: /data
+      - key: FRONTEND_URL
+        sync: false # Set to your deployed Vercel/Netlify URL, e.g. https://agriai.vercel.app
+      - key: ALLOWED_ORIGINS
+        sync: false # Comma-separated origins, e.g. https://agriai.vercel.app
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PASSWORD_SALT
+        generateValue: true
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB_NAME
+        value: agriai_db
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false

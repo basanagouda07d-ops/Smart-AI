@@ -1,3 +1,8 @@
+# Datasets & local runtime uploads (kept locally, not needed in cloud deploy repo)
+dataset/
+backend/uploads/*
+!backend/uploads/.gitkeep
+
 # Dependencies
 node_modules/
 frontend/node_modules/

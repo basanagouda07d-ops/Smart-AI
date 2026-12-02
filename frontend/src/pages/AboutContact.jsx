@@ -13,8 +13,10 @@ import {
   ArrowRight,
   Database,
   Award,
-  Users
+  Users,
+  AlertCircle
 } from 'lucide-react';
+import { submitSupportRequest } from '../services/api';
 
 export default function AboutContact() {
   const navigate = useNavigate();
@@ -28,14 +30,29 @@ export default function AboutContact() {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
+    setErrorMsg('');
+    try {
+      await submitSupportRequest(formData);
       setSubmitted(true);
-    }, 1000);
+      setFormData({
+        fullName: '',
+        email: '',
+        phone: '',
+        farmAcreage: '',
+        region: '',
+        message: ''
+      });
+    } catch (err) {
+      console.error('Error submitting support inquiry:', err);
+      setErrorMsg(err.response?.data?.detail || 'Unable to submit your inquiry right now. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -124,6 +141,12 @@ export default function AboutContact() {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+              {errorMsg && (
+                <div className="p-3.5 rounded-xl bg-red-950/60 border border-red-500/40 text-red-200 flex items-center gap-2.5 text-xs animate-fadeIn">
+                  <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-gray-300 font-semibold">Your Full Name *</label>
@@ -222,8 +245,8 @@ export default function AboutContact() {
                   <Phone className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="text-[11px] text-gray-400 font-medium">Farmer Helpline (Toll-Free)</div>
-                  <div className="text-sm font-bold text-white">+91 9876543210</div>
+                  <div className="text-[11px] text-gray-400 font-medium">Farmer Helpline </div>
+                  <div className="text-sm font-bold text-white">+91 7795360201</div>
                   <div className="text-[10px] text-emerald-400">Monday - Saturday (9:00 AM - 6:00 PM)</div>
                 </div>
               </div>
@@ -234,7 +257,7 @@ export default function AboutContact() {
                 </div>
                 <div>
                   <div className="text-[11px] text-gray-400 font-medium">Email Advisory Desk</div>
-                  <div className="text-sm font-bold text-white">king8877@gmail.com</div>
+                  <div className="text-sm font-bold text-white">agriai456@gmail.com</div>
                   <div className="text-[10px] text-emerald-400">Response within 2 - 4 business hours</div>
                 </div>
               </div>

@@ -4,7 +4,7 @@ export const diseasesData = [
     name: 'Early Blight',
     scientificName: 'Alternaria solani / porri complex',
     category: 'Fungal Infection',
-    defaultConfidence: 97.3,
+    defaultConfidence: 87.3,
     severity: 'High',
     severityColor: 'text-amber-400 bg-amber-500/10 border-amber-500/30',
     accentColor: '#f59e0b',
@@ -292,7 +292,7 @@ export const diseasesData = [
     name: 'Iris Yellow Spot Virus (IYSV)',
     scientificName: 'Tospovirus (IYSV)',
     category: 'Viral Pathogen',
-    defaultConfidence: 97.8,
+    defaultConfidence: 87.8,
     severity: 'Severe',
     severityColor: 'text-amber-400 bg-amber-500/10 border-amber-500/30',
     accentColor: '#f59e0b',
@@ -344,6 +344,438 @@ export const diseasesData = [
       'Deploy blue or yellow sticky traps (15 traps / acre) to monitor thrips population spikes.',
       'Eradicate all volunteer onions and brassica weeds within 100 meters of fields before planting.',
       'Maintain regular drip irrigation to eliminate drought stress which accelerates thrips feeding injury.'
+    ]
+  },
+  {
+    id: 'caterpillar_pest',
+    name: 'Caterpillar / Pest Damage',
+    scientificName: 'Spodoptera exigua / Helicoverpa armigera',
+    category: 'Lepidopteran Foliar Pest',
+    defaultConfidence: 96.5,
+    severity: 'High',
+    severityColor: 'text-red-400 bg-red-500/10 border-red-500/30',
+    accentColor: '#ef4444',
+    icon: 'Bug',
+    summary: 'Nocturnal beet armyworm and cutworm larvae feeding on tubular onion foliage, chewing irregular windows and tunneling inside leaf blades.',
+    symptoms: [
+      'Windowing and translucent parchment-like patches on foliage where larvae scrape chlorophyll.',
+      'Boreholes and entrance holes at the base of leaves with black frass (excrement) accumulation.',
+      'Severe foliar shredding leading to canopy collapse and stunted bulb development.',
+      'Hollow leaves containing young larvae feeding internally protected from standard contact sprays.'
+    ],
+    spreadConditions: {
+      temperature: '25°C - 35°C (warm dry weather accelerates moth reproductive cycles)',
+      humidity: '40% - 70% relative humidity',
+      vectors: 'Migratory nocturnal adult moths lay egg clusters on foliage margins.'
+    },
+    organicTreatments: [
+      {
+        title: 'Bacillus thuringiensis (Bt) kurstaki',
+        dosage: '2 g / liter of water',
+        notes: 'Apply in late afternoon when young larvae begin active nocturnal surface feeding.'
+      },
+      {
+        title: 'Neem Oil (10,000 ppm Azadirachtin)',
+        dosage: '3 - 5 ml / liter of water with bio-soap emulsifier',
+        notes: 'Acts as potent anti-feedant, disrupting larval molting and adult oviposition.'
+      }
+    ],
+    chemicalTreatments: [
+      {
+        name: 'Emamectin Benzoate 5% SG',
+        dosage: '0.5 g / liter of water (80 - 100 g / acre)',
+        stage: 'Active larval feeding stage',
+        interval: 'Translaminar insecticide penetrating leaf cuticle to kill larvae inside hollow leaves.'
+      },
+      {
+        name: 'Chlorantraniliprole 18.5% SC (Coragen)',
+        dosage: '0.4 ml / liter of water (60 ml / acre)',
+        stage: 'Early instar suppression',
+        interval: 'Long-lasting systemic ovi-larvicidal protection up to 14 - 21 days.'
+      }
+    ],
+    prevention: [
+      'Install sex pheromone traps (5 traps / acre) to monitor and intercept male moth populations.',
+      'Deep summer plowing to expose pupae to predatory birds and desiccating sunlight.',
+      'Avoid high-intensity field perimeter lighting that attracts migrating adult moths.'
+    ]
+  },
+  {
+    id: 'fusarium_rot',
+    name: 'Fusarium Basal Rot',
+    scientificName: 'Fusarium oxysporum f. sp. cepae',
+    category: 'Soilborne Fungal Rot',
+    defaultConfidence: 95.8,
+    severity: 'Severe',
+    severityColor: 'text-red-500 bg-red-500/15 border-red-500/40',
+    accentColor: '#dc2626',
+    icon: 'AlertOctagon',
+    summary: 'Devastating soil pathogen that enters through roots or basal plate, causing progressive yellowing, leaf tip dieback, and rot of the bulb.',
+    symptoms: [
+      'Progressive chlorosis and yellowing beginning at leaf tips and drying downward.',
+      'Roots turn dark brown, rot, and easily detach when gently pulled from soil.',
+      'White to pinkish fungal mycelium growth visible on the basal plate under moist conditions.',
+      'Soft, watery brown rot of bulb scales beginning from stem plate upwards.'
+    ],
+    spreadConditions: {
+      temperature: '25°C - 32°C (optimal 28°C soil temperature)',
+      humidity: 'Saturated, poorly drained or waterlogged soil sectors',
+      vectors: 'Soilborne chlamydospores survive 5+ years; spread via irrigation runoff and infected transplants.'
+    },
+    organicTreatments: [
+      {
+        title: 'Trichoderma asperellum / viride Bio-fungicide',
+        dosage: '5 g / liter drench or 2.5 kg / acre with farmyard manure',
+        notes: 'Actively outcompetes and parasitizes Fusarium hyphae around the root rhizosphere.'
+      },
+      {
+        title: 'Pseudomonas fluorescens Seedling Dip',
+        dosage: '10 g / liter slurry dip for 20 minutes before transplanting',
+        notes: 'Colonizes root surfaces and induces systemic acquired resistance against vascular wilt.'
+      }
+    ],
+    chemicalTreatments: [
+      {
+        name: 'Carbendazim 50% WP',
+        dosage: '2 g / liter of water for seedling root dip',
+        stage: 'Preventative pre-transplant dip',
+        interval: 'Submerge seedling root systems for 15 minutes immediately prior to planting.'
+      },
+      {
+        name: 'Tebuconazole 25.9% EC',
+        dosage: '1.25 ml / liter of water as root drench',
+        stage: 'Early field infection stage',
+        interval: 'Drench soil surrounding affected patches to arrest mycelial expansion.'
+      }
+    ],
+    prevention: [
+      'Practice 4-5 year crop rotation away from allium species (garlic, leek, shallot).',
+      'Construct elevated raised planting beds to guarantee rapid surface water drainage.',
+      'Avoid root and basal plate injury during cultivation and mechanical weeding.'
+    ]
+  },
+  {
+    id: 'virosis',
+    name: 'Onion Virosis (Yellow Dwarf)',
+    scientificName: 'Onion Yellow Dwarf Virus (OYDV)',
+    category: 'Potyvirus Plant Pathogen',
+    defaultConfidence: 94.2,
+    severity: 'Moderate',
+    severityColor: 'text-yellow-400 bg-yellow-500/10 border-yellow-500/30',
+    accentColor: '#eab308',
+    icon: 'Activity',
+    summary: 'Aphid-vectored viral disease characterized by bright yellow streaking, crinkling, flaccidity, and downward twisting of leaves.',
+    symptoms: [
+      'Yellow streaks and chlorotic mottling developing along leaf veins from the base upward.',
+      'Leaves become flaccid, lose turgidity, crinkle, and twist flat along the soil surface.',
+      'Severe stunting of entire plant and drastically undersized, unmarketable bulbs.',
+      'Flower stalks on seed crops are dwarfed and produce distorted, low-viability seed heads.'
+    ],
+    spreadConditions: {
+      temperature: '18°C - 26°C',
+      humidity: '50% - 80% relative humidity',
+      vectors: 'Non-persistently transmitted within seconds by over 50 species of aphids (Myzus persicae, Aphis fabae).'
+    },
+    organicTreatments: [
+      {
+        title: 'Yellow Sticky Traps',
+        dosage: '12 - 15 traps per acre placed at crop canopy level',
+        notes: 'Mass-intercepts winged migrant aphids, monitoring vector influx.'
+      },
+      {
+        title: 'Horticultural Paraffinic Mineral Oil',
+        dosage: '10 ml / liter of water',
+        notes: 'Forms microscopic barrier on leaves that strips viral particles from aphid stylets during probing.'
+      }
+    ],
+    chemicalTreatments: [
+      {
+        name: 'Thiamethoxam 25% WG',
+        dosage: '0.3 g / liter of water (80 g / acre)',
+        stage: 'Vector knockdown stage',
+        interval: 'Systemic neonicotinoid providing rapid aphid control across foliage.'
+      },
+      {
+        name: 'Flonicamid 50% WG',
+        dosage: '0.4 g / liter of water',
+        stage: 'Targeted anti-feedant vector control',
+        interval: 'Halts aphid sap-feeding within 30 minutes, stopping virus inoculation.'
+      }
+    ],
+    prevention: [
+      'Plant strictly certified virus-free seed cloves and transplants.',
+      'Eradicate all volunteer and perennial allium weeds adjacent to fields before planting.',
+      'Separate seed onion crops by at least 1 mile from commercial bulb fields.'
+    ]
+  },
+  {
+    id: 'bulb_rot',
+    name: 'Bulb Rot & Blight',
+    scientificName: 'Erwinia carotovora / Pectobacterium complex',
+    category: 'Bacterial & Fungal Soft Rot',
+    defaultConfidence: 96.2,
+    severity: 'Severe',
+    severityColor: 'text-rose-500 bg-rose-500/15 border-rose-500/40',
+    accentColor: '#f43f5e',
+    icon: 'AlertTriangle',
+    summary: 'Bacterial and opportunistic fungal soft rot causing maceration of inner fleshy scales into a slimy, foul-smelling liquid mass.',
+    symptoms: [
+      'Soft, water-soaked appearance at the neck of the onion following heavy rainfall or overhead irrigation.',
+      'Internal fleshy bulb scales turn pale brown, soft, and watery while outer scales remain intact.',
+      'Characteristic foul, pungent odor emitting from decaying rotting bulb tissue.',
+      'Neck tissue collapses when squeezed gently between fingers.'
+    ],
+    spreadConditions: {
+      temperature: '25°C - 35°C (high temperature favors rapid bacterial pectinase enzymes)',
+      humidity: 'Prolonged free water on foliage and necks (> 24 hours)',
+      vectors: 'Splashing rain, overhead irrigation, onion maggot flies, and harvesting wounds.'
+    },
+    organicTreatments: [
+      {
+        title: 'Copper Hydroxide 77% WP (Kocide)',
+        dosage: '2 g / liter of water',
+        notes: 'Bactericidal protective barrier preventing bacterial colonization of neck wounds.'
+      },
+      {
+        title: 'Bacillus subtilis Bio-protectant',
+        dosage: '5 ml / liter of water',
+        notes: 'Produces natural lipopeptides that inhibit soft-rot bacterial propagation.'
+      }
+    ],
+    chemicalTreatments: [
+      {
+        name: 'Streptomycin sulphate 9% + Tetracycline 1% (Plantomycin)',
+        dosage: '0.5 g / liter of water',
+        stage: 'Immediate post-storm or hail wound treatment',
+        interval: 'Spray within 12 hours of mechanical foliage injury to stop bacterial ingress.'
+      },
+      {
+        name: 'Copper Oxychloride 50% WP (Blitox)',
+        dosage: '2.5 g / liter of water',
+        stage: 'Protective foliage spray',
+        interval: 'Apply prior to anticipated rainfall during bulb maturation.'
+      }
+    ],
+    prevention: [
+      'Allow crop tops to fall and cure naturally before harvest; avoid harvesting during wet weather.',
+      'Cut neck tops leaving at least 3-5 cm length to prevent bacterial ingress into bulb scales.',
+      'Cure bulbs under warm dry ventilation (30°C) with low relative humidity before long-term storage.'
+    ]
+  },
+  {
+    id: 'botrytis_blight',
+    name: 'Botrytis Leaf Blight',
+    scientificName: 'Botrytis squamosa',
+    category: 'Necrotic Foliar Blight',
+    defaultConfidence: 95.7,
+    severity: 'High',
+    severityColor: 'text-orange-400 bg-orange-500/10 border-orange-500/30',
+    accentColor: '#f97316',
+    icon: 'Flame',
+    summary: 'Rapidly spreading cool-season fungal blight producing numerous small, white, oval lesions surrounded by greenish-silver water-soaked halos.',
+    symptoms: [
+      'Numerous tiny (1 - 5 mm) white, oval, sunken spots with distinct greenish-silver halos.',
+      'Leaf tips die back and blight rapidly when lesion density exceeds 20-30 spots per leaf.',
+      'Severe foliar blighting causes premature canopy death, drastically reducing bulb size.',
+      'Older outer leaves collapse first, creating a carpet of necrotic dried foliage.'
+    ],
+    spreadConditions: {
+      temperature: '15°C - 22°C (cool moist weather)',
+      humidity: '> 85% relative humidity with 8+ hours of leaf wetness',
+      vectors: 'Wind-dispersed conidiospores from sclerotia in soil and old cull piles.'
+    },
+    organicTreatments: [
+      {
+        title: 'Bio-fungicide Serenade ASO (Bacillus amyloliquefaciens)',
+        dosage: '5 ml / liter of water',
+        notes: 'Competes for leaf surface nutrients and suppresses Botrytis spore germination.'
+      },
+      {
+        title: 'Potassium Bicarbonate (Armicarb)',
+        dosage: '3 g / liter of water',
+        notes: 'Alkalinizes leaf surface pH, disrupting fungal cell wall permeability.'
+      }
+    ],
+    chemicalTreatments: [
+      {
+        name: 'Iprodione 50% WP (Rovral)',
+        dosage: '2 g / liter of water (400 - 500 g / acre)',
+        stage: 'Early lesion appearance',
+        interval: 'Dicarboximide fungicide specialized for Botrytis foliar blights.'
+      },
+      {
+        name: 'Fluopyram + Trifloxystrobin (Luna Sensation)',
+        dosage: '0.8 ml / liter of water',
+        stage: 'Preventative and early curative',
+        interval: 'Dual-action SDHI and strobilurin systemic foliar protection.'
+      }
+    ],
+    prevention: [
+      'Avoid overhead sprinkler irrigation; schedule furrow/drip irrigation for early morning.',
+      'Maintain wide plant spacing to accelerate canopy drying after dews and rain.',
+      'Destroy onion cull piles which serve as primary spore factories in spring.'
+    ]
+  },
+  {
+    id: 'rust',
+    name: 'Onion Rust',
+    scientificName: 'Puccinia allii',
+    category: 'Obligate Fungal Rust',
+    defaultConfidence: 96.1,
+    severity: 'Moderate',
+    severityColor: 'text-amber-500 bg-amber-500/10 border-amber-500/30',
+    accentColor: '#d97706',
+    icon: 'Radio',
+    summary: 'Airborne fungal pathogen producing bright orange-to-yellow pustules (uredinia) that rupture the leaf cuticle, exhausting plant moisture.',
+    symptoms: [
+      'Small, circular to elongated, powdery bright orange or reddish-yellow pustules on leaf blades.',
+      'Pustules rupture the epidermis, releasing clouds of powdery rusty urediniospores when touched.',
+      'Heavily infected leaves turn yellow, curl, dry up, and die prematurely.',
+      'Late-stage lesions develop dark brown-to-black teliospores as the plant matures.'
+    ],
+    spreadConditions: {
+      temperature: '12°C - 20°C (cool temperatures, slow dew drying)',
+      humidity: 'High relative humidity (near 100%) for 4-6 hours',
+      vectors: 'Wind-borne urediniospores travel hundreds of kilometers on air currents.'
+    },
+    organicTreatments: [
+      {
+        title: 'Sulfur 80% WDG Foliar Spray',
+        dosage: '3 g / liter of water (600 g / acre)',
+        notes: 'Inorganic multi-site protectant that stops rust spore germination on foliage.'
+      },
+      {
+        title: 'Ampelomyces quisqualis Bio-fungicide',
+        dosage: '5 g / liter of water',
+        notes: 'Natural hyperparasite that attacks and feeds directly upon rust pustules.'
+      }
+    ],
+    chemicalTreatments: [
+      {
+        name: 'Propiconazole 25% EC (Tilt)',
+        dosage: '1 ml / liter of water (200 ml / acre)',
+        stage: 'First pustule appearance',
+        interval: 'Triazole curative systemic fungicide arresting internal fungal mycelium.'
+      },
+      {
+        name: 'Azoxystrobin 23% SC',
+        dosage: '1 ml / liter of water',
+        stage: 'Preventative / early curative',
+        interval: 'Broad-spectrum strobilurin providing greening effect and rust suppression.'
+      }
+    ],
+    prevention: [
+      'Plant rust-tolerant onion cultivars with upright foliage architecture.',
+      'Balance soil nitrogen; excess nitrogen produces tender foliage highly vulnerable to rust.',
+      'Eradicate wild alliums (wild leek, chives) in field margins which act as year-round reservoirs.'
+    ]
+  },
+  {
+    id: 'xanthomonas_blight',
+    name: 'Xanthomonas Leaf Blight',
+    scientificName: 'Xanthomonas axonopodis pv. allii',
+    category: 'Bacterial Foliar Blight',
+    defaultConfidence: 95.3,
+    severity: 'High',
+    severityColor: 'text-red-400 bg-red-500/10 border-red-500/30',
+    accentColor: '#f87171',
+    icon: 'Zap',
+    summary: 'Warm-weather bacterial pathogen causing water-soaked lenticular lesions that coalesce into extensive dark necrotic streaks across leaves.',
+    symptoms: [
+      'Water-soaked, translucent, lens-shaped spots that rapidly elongate along leaf veins.',
+      'Spots turn pale yellow to olive-brown and coalesce into long necrotic foliar stripes.',
+      'Copious bacterial ooze / droplets may form on lesion surfaces under humid early mornings.',
+      'Rapid tip blight causing leaves to collapse and die while bulbs remain stunted.'
+    ],
+    spreadConditions: {
+      temperature: '28°C - 35°C (high heat enhances bacterial division rate)',
+      humidity: 'Frequent rainstorms and prolonged overhead irrigation',
+      vectors: 'Wind-driven rain, sprinkler droplets, contaminated farm equipment and workers.'
+    },
+    organicTreatments: [
+      {
+        title: 'Copper Octanoate (Copper Soap)',
+        dosage: '4 - 6 ml / liter of water',
+        notes: 'Bactericidal protective spray applied preventative every 7-10 days.'
+      },
+      {
+        title: 'Soluble Potassium Silicate',
+        dosage: '2 ml / liter of water',
+        notes: 'Reinforces epidermal silica layer, preventing bacterial stomatal penetration.'
+      }
+    ],
+    chemicalTreatments: [
+      {
+        name: 'Copper Oxychloride 50% WP + Streptomycin (0.5 g/L)',
+        dosage: '2.5 g COC + 0.5 g Streptomycin per liter of water',
+        stage: 'Preventative and early infection stage',
+        interval: 'Synergistic copper-antibiotic formulation suppressing bacterial multiplication.'
+      },
+      {
+        name: 'Kasugamycin 3% SL',
+        dosage: '1.5 ml / liter of water',
+        stage: 'Active bacterial stripe phase',
+        interval: 'Systemic bactericide inhibiting bacterial protein biosynthesis.'
+      }
+    ],
+    prevention: [
+      'Avoid overhead sprinkler irrigation (splashing water is the primary transmission mechanism).',
+      'Sanitize all field tools, footwear, and tractors with 10% bleach between field sectors.',
+      'Strictly avoid entering, weeding, or cultivating onion fields when foliage is wet.'
+    ]
+  },
+  {
+    id: 'anthracnose',
+    name: 'Anthracnose / Twister Disease',
+    scientificName: 'Colletotrichum coccodes / gloeosporioides',
+    category: 'Fungal Anthracnose',
+    defaultConfidence: 95.9,
+    severity: 'High',
+    severityColor: 'text-amber-500 bg-amber-500/10 border-amber-500/30',
+    accentColor: '#b45309',
+    icon: 'RotateCw',
+    summary: 'Severe fungal complex causing leaf chlorosis, distinctive twisting / curling of necks and scapes ("twister disease"), and salmon-pink spore clusters.',
+    symptoms: [
+      'Characteristic abnormal elongation, curling, twisting, and spiral twisting of necks and leaves ("twister symptoms").',
+      'Sunken, circular to oval pale yellow spots on leaves that turn brown with concentric rings.',
+      'Salmon-pink to orange gelatinous spore masses (acervuli) appear in centers of lesions during rainy weather.',
+      'Bulbs fail to mature normally, exhibiting slender elongated necks with poor storage quality.'
+    ],
+    spreadConditions: {
+      temperature: '24°C - 30°C',
+      humidity: '> 85% relative humidity with intermittent heavy monsoon rainfall',
+      vectors: 'Soilborne microsclerotia, infected seed sets, and rain splash droplets.'
+    },
+    organicTreatments: [
+      {
+        title: 'Trichoderma harzianum Seed / Soil Treatment',
+        dosage: '10 g / kg seed or 2.5 kg / acre soil incorporation',
+        notes: 'Bio-control agent eliminating Colletotrichum microsclerotia in the topsoil.'
+      },
+      {
+        title: 'Pseudomonas fluorescens Foliar Spray',
+        dosage: '10 g / liter of water',
+        notes: 'Produces anti-fungal phenazines that inhibit spore germination on leaf necks.'
+      }
+    ],
+    chemicalTreatments: [
+      {
+        name: 'Azoxystrobin 18.2% + Difenoconazole 11.4% SC',
+        dosage: '1 ml / liter of water (200 ml / acre)',
+        stage: 'First sign of leaf twisting / curling',
+        interval: 'Systemic dual-action fungicide providing curative and translaminar suppression.'
+      },
+      {
+        name: 'Carbendazim 12% + Mancozeb 63% WP (Saaf)',
+        dosage: '2 g / liter of water (500 g / acre)',
+        stage: 'Early foliar spot stage',
+        interval: 'Contact and systemic combination preventing spore release.'
+      }
+    ],
+    prevention: [
+      'Use certified disease-free transplants, seeds, and onion sets.',
+      'Treat sets/seedlings with bio-fungicide slurry before field transplanting.',
+      'Avoid excessive nitrogen fertilizers which promote soft elongated neck tissue prone to twisting.'
     ]
   }
 ];

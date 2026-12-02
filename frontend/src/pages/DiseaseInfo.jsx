@@ -103,7 +103,7 @@ export default function DiseaseInfo() {
         {/* Right Column: Disease Detail Dossier & Treatments (8 cols) */}
         <div className="lg:col-span-8 space-y-8">
           
-          <div className="glass-panel rounded-3xl p-6 sm:p-8 border border-emerald-500/25 space-y-6">
+          <div key={selectedDiseaseId} className="glass-panel rounded-3xl p-6 sm:p-8 border border-emerald-500/25 space-y-6 animate-fadeIn">
             
             {/* Header Title */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-emerald-500/15 pb-5">

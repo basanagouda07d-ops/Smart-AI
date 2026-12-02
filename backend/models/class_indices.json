@@ -1,23 +1,28 @@
 {
-  "architecture": "Custom Deep CNN (7 Conv2D Layers + BatchNorm + Dropout + Dense Softmax)",
+  "architecture": "AgriAI MobileNetV2-CNN (6 Onion Pathology Classes, 224x224)",
   "classes": [
+    "early_blight",
     "healthy",
     "iris_yellow_virus",
     "purple_blotch",
-    "stemphylium_blight"
+    "stemphylium_blight",
+    "virosis"
   ],
   "class_to_idx": {
-    "healthy": 0,
-    "iris_yellow_virus": 1,
-    "purple_blotch": 2,
-    "stemphylium_blight": 3
+    "early_blight": 0,
+    "healthy": 1,
+    "iris_yellow_virus": 2,
+    "purple_blotch": 3,
+    "stemphylium_blight": 4,
+    "virosis": 5
   },
   "img_size": [
-    128,
-    128
+    224,
+    224
   ],
-  "val_accuracy": 29.63,
-  "val_loss": 1.8891,
-  "total_images": 4502,
-  "trained_at": "2026-11-23 22:25:28"
+  "val_accuracy": 91.41,
+  "val_loss": 0.3526,
+  "test_accuracy": 94.75,
+  "total_images": 7984,
+  "trained_at": "2026-12-01 18:38:21"
 }

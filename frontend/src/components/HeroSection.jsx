@@ -7,18 +7,17 @@ import {
   Zap,
   Sprout,
   Check,
-  AlertTriangle,
   ArrowRight,
   Sparkles,
   Leaf,
-  LogIn,
   User
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import GrowingOnionPlant from './GrowingOnionPlant';
 
 export default function HeroSection() {
   const navigate = useNavigate();
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, isAdmin } = useAuth();
 
   return (
     <section className="relative overflow-hidden pt-8 pb-16 lg:pt-14 lg:pb-24">
@@ -36,13 +35,6 @@ export default function HeroSection() {
 
           {/* Left Column (5 or 6 cols) */}
           <div className="lg:col-span-6 space-y-7 z-10">
-
-            {/* AI Powered Badge */}
-            <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-[#0a2717]/80 border border-emerald-500/30 text-emerald-300 text-sm font-semibold tracking-wide shadow-[0_0_15px_rgba(34,197,94,0.15)]">
-              <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
-              <Leaf className="w-4 h-4 text-emerald-400" />
-              <span>AI Powered • 97% Accuracy</span>
-            </div>
 
             {/* Hero Main Heading */}
             <h1 className="text-4xl sm:text-5xl lg:text-[3.75rem] font-black tracking-tight text-white leading-[1.08]">
@@ -69,22 +61,14 @@ export default function HeroSection() {
                 <ArrowRight className="w-4 h-4 stroke-[3]" />
               </button>
 
-              {/* Login / Dashboard Button on Home Page */}
-              {isAuthenticated ? (
+              {/* Dashboard / Farm Button when authenticated */}
+              {isAuthenticated && (
                 <button
-                  onClick={() => navigate('/dashboard')}
+                  onClick={() => navigate(isAdmin ? '/dashboard' : '/detect')}
                   className="flex items-center gap-2 px-5 py-3.5 rounded-full font-bold text-xs sm:text-sm text-emerald-300 bg-emerald-950/60 border border-emerald-400/40 hover:bg-emerald-900/80 hover:border-emerald-400 transition-all backdrop-blur-md shadow-md"
                 >
                   <User className="w-4 h-4 text-emerald-400" />
                   <span>My Farm ({user?.fullName?.split(' ')[0]})</span>
-                </button>
-              ) : (
-                <button
-                  onClick={() => navigate('/login')}
-                  className="flex items-center gap-2 px-5 py-3.5 rounded-full font-bold text-xs sm:text-sm text-emerald-300 bg-emerald-950/60 border border-emerald-400/40 hover:bg-emerald-900/80 hover:border-emerald-400 hover:text-white transition-all backdrop-blur-md shadow-md"
-                >
-                  <LogIn className="w-4 h-4 text-emerald-400" />
-                  <span>Farmer Login</span>
                 </button>
               )}
             </div>
@@ -97,16 +81,12 @@ export default function HeroSection() {
             {/* Visual Container */}
             <div className="relative w-full max-w-[560px] rounded-3xl overflow-hidden border border-emerald-500/30 shadow-[0_0_50px_rgba(16,185,129,0.25)] group">
 
-              {/* Background Onion Plant Image */}
+              {/* Animated Growing Onion Plant Visual Block */}
               <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#071e12]">
-                <img
-                  src="/images/hero-onion.jpg"
-                  alt="AI Onion Disease Scanner Visual"
-                  className="w-full h-full object-cover object-center transform group-hover:scale-105 transition-transform duration-700"
-                />
+                <GrowingOnionPlant className="w-full h-full" />
 
-                {/* Gradient vignette for aesthetic depth */}
-                <div className="absolute inset-0 bg-gradient-to-t from-[#041009] via-transparent to-black/20" />
+                {/* Subtle vignette for aesthetic depth */}
+                <div className="absolute inset-0 bg-gradient-to-t from-[#041009]/80 via-transparent to-black/15 pointer-events-none" />
                 <div className="absolute inset-0 bg-emerald-950/15 mix-blend-color" />
 
                 {/* Holographic Scanner Overlay Box */}
@@ -123,22 +103,6 @@ export default function HeroSection() {
 
                   {/* Concentric Circular Grid Overlay */}
                   <div className="absolute inset-0 border border-emerald-400/20 rounded-full scale-90 opacity-40 animate-pulse-slow" />
-                </div>
-
-                {/* Floating Diagnosis HUD Tag (Early Blight • 97.3%) */}
-                <div className="absolute top-[8%] right-[14%] flex items-center gap-3 px-4 py-2 rounded-2xl bg-[#091f13]/90 border border-emerald-400/60 backdrop-blur-md shadow-[0_0_25px_rgba(34,197,94,0.4)] animate-float">
-                  <div className="w-8 h-8 rounded-xl bg-red-500/20 border border-red-500/40 flex items-center justify-center text-red-400">
-                    <AlertTriangle className="w-5 h-5 stroke-[2.5]" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-bold text-white tracking-wide">
-                      Early Blight
-                    </div>
-                    <div className="text-[11px] font-medium text-emerald-400 flex items-center gap-1">
-                      <span>Confidence:</span>
-                      <span className="font-bold text-white">97.3%</span>
-                    </div>
-                  </div>
                 </div>
 
                 {/* Floating Glass Feature Card (Smart Agriculture with AI) */}
@@ -193,7 +157,7 @@ export default function HeroSection() {
             </div>
             <div>
               <h4 className="text-base font-bold text-white tracking-tight">High Accuracy</h4>
-              <p className="text-xs text-emerald-400/90 font-medium">Up to 97% detection rate</p>
+              <p className="text-xs text-emerald-400/90 font-medium">Up to 87% detection rate</p>
             </div>
           </div>
 

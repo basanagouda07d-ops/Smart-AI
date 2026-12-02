@@ -5,36 +5,46 @@ import {
   Tractor, 
   Check, 
   Copy, 
-  Printer, 
   AlertTriangle,
   Info,
   Calendar,
-  Layers
+  Layers,
+  FileDown,
+  Languages,
+  ShieldCheck
 } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
+import { generateFieldReportPdf } from '../utils/generateFieldReportPdf';
 
 export default function TreatmentCard({ disease }) {
   const [activeTab, setActiveTab] = useState('organic');
   const [copied, setCopied] = useState(false);
 
+  const { language, setLanguage, languages, t, localizeDisease, currentLanguageInfo } = useLanguage();
+
   if (!disease) return null;
 
+  // Resolve localized disease data (falling back smoothly to original English)
+  const locDisease = localizeDisease(disease) || disease;
+
   const handleCopy = () => {
-    let text = `AgriAI Prescription: ${disease.name} (${disease.scientificName})\n`;
-    text += `Severity: ${disease.severity} | AI Confidence: ${disease.confidence || disease.defaultConfidence}%\n\n`;
+    let text = `AgriAI Prescription / ${locDisease.name} (${locDisease.scientificName || disease.scientificName})\n`;
+    text += `${t('foliarSeverity')}: ${disease.severity} | ${t('accuracyScore')}: ${disease.confidence || disease.defaultConfidence}%\n`;
+    text += `Language: ${currentLanguageInfo.nativeName} (${currentLanguageInfo.belt})\n\n`;
     
-    text += `ORGANIC TREATMENTS:\n`;
-    disease.organicTreatments.forEach((o, i) => {
+    text += `== ${t('tabOrganic').toUpperCase()} ==\n`;
+    locDisease.organicTreatments?.forEach((o, i) => {
       text += `${i + 1}. ${o.title}: ${o.dosage} - ${o.notes}\n`;
     });
 
-    text += `\nCHEMICAL TREATMENTS:\n`;
-    disease.chemicalTreatments.forEach((c, i) => {
+    text += `\n== ${t('tabChemical').toUpperCase()} ==\n`;
+    locDisease.chemicalTreatments?.forEach((c, i) => {
       text += `${i + 1}. ${c.name} (${c.dosage}) - ${c.interval}\n`;
     });
 
-    text += `\nPREVENTION:\n`;
-    disease.prevention.forEach((p, i) => {
-      text += `- ${p}\n`;
+    text += `\n== ${t('tabCultural').toUpperCase()} ==\n`;
+    locDisease.prevention?.forEach((p, i) => {
+      text += `${i + 1}. ${p}\n`;
     });
 
     navigator.clipboard.writeText(text);
@@ -42,92 +52,147 @@ export default function TreatmentCard({ disease }) {
     setTimeout(() => setCopied(false), 2500);
   };
 
-  const handlePrint = () => {
-    window.print();
+  const handleDownloadPdf = () => {
+    generateFieldReportPdf({
+      ...locDisease,
+      originalName: disease.name,
+      scientificName: disease.scientificName,
+      confidence: disease.confidence,
+      severity: disease.severity,
+      language: language
+    });
   };
 
   return (
     <div className="glass-panel rounded-3xl p-6 sm:p-8 space-y-6 border border-emerald-500/25">
       
-      {/* Header with Title and Action Buttons */}
+      {/* 1. Regional Language Toggle Bar for Grassroots Onion Belts */}
+      <div className="p-4 rounded-2xl bg-gradient-to-r from-[#04160a] via-[#072412] to-[#04160a] border border-emerald-500/30 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-[0_0_20px_rgba(16,185,129,0.08)]">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400 shrink-0">
+            <Languages className="w-4 h-4" />
+          </div>
+          <div>
+            <div className="text-xs font-bold text-white flex items-center gap-2 flex-wrap">
+              <span>{t('regionalBeltNotice')}</span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono border border-emerald-500/30">
+                {currentLanguageInfo.belt}
+              </span>
+            </div>
+            <div className="text-[11px] text-gray-400">
+              Grassroots localization for major onion-growing belts (Maharashtra, Karnataka, Gujarat, MP)
+            </div>
+          </div>
+        </div>
+
+        {/* Language Selector Pills */}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {languages.map((lang) => {
+            const isSelected = language === lang.code;
+            return (
+              <button
+                key={lang.code}
+                type="button"
+                onClick={() => setLanguage(lang.code)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  isSelected
+                    ? 'bg-emerald-400 text-black shadow-[0_0_15px_rgba(52,211,153,0.5)] scale-[1.03]'
+                    : 'bg-black/50 text-gray-300 hover:text-white hover:bg-emerald-950/80 border border-emerald-500/20'
+                }`}
+                title={lang.belt}
+              >
+                <span>{lang.flag}</span>
+                <span>{lang.nativeName}</span>
+                {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 2. Header with Localized Title, Pathogen, and Action Buttons */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-emerald-500/15 pb-5">
         <div>
           <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
-            <Sprout className="w-4 h-4" /> Comprehensive Management Plan
+            <Sprout className="w-4 h-4" /> {t('managementPlan')}
           </span>
           <h3 className="text-2xl font-bold text-white tracking-tight mt-1">
-            Treatment & Recovery Protocols
+            {t('treatmentTitle')} &bull; <span className="text-emerald-400 font-extrabold">{locDisease.name}</span>
           </h3>
+          <p className="text-xs font-mono italic text-emerald-400/80 mt-0.5">
+            {locDisease.scientificName || disease.scientificName} &bull; {currentLanguageInfo.nativeName} ({currentLanguageInfo.name})
+          </p>
         </div>
 
         <div className="flex items-center gap-2">
           <button
             onClick={handleCopy}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-950/60 border border-emerald-500/30 text-emerald-300 text-xs font-semibold hover:bg-emerald-900/60 transition-colors"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-950/60 border border-emerald-500/30 text-emerald-300 text-xs font-semibold hover:bg-emerald-900/60 transition-colors cursor-pointer"
           >
             {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{copied ? 'Copied Prescription!' : 'Copy Regimen'}</span>
+            <span>{copied ? t('copiedRegimen') : t('copyRegimen')}</span>
           </button>
           
           <button
-            onClick={handlePrint}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-950/60 border border-emerald-500/30 text-emerald-300 text-xs font-semibold hover:bg-emerald-900/60 transition-colors"
+            onClick={handleDownloadPdf}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-semibold hover:bg-emerald-500/30 transition-colors cursor-pointer"
+            title="Download Field Report (PDF) with full spray schedule in selected language"
           >
-            <Printer className="w-3.5 h-3.5" />
-            <span>Print Report</span>
+            <FileDown className="w-3.5 h-3.5 text-emerald-400 stroke-[2.5]" />
+            <span>{t('downloadReport')}</span>
           </button>
         </div>
       </div>
 
-      {/* Category Tabs */}
-      <div className="flex items-center gap-2 p-1.5 rounded-2xl bg-[#06180e] border border-emerald-500/20 max-w-md">
+      {/* 3. Category Tabs (Localized) */}
+      <div className="flex items-center gap-2 p-1.5 rounded-2xl bg-[#06180e] border border-emerald-500/20 max-w-xl">
         <button
           onClick={() => setActiveTab('organic')}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
             activeTab === 'organic'
               ? 'bg-emerald-500 text-black shadow-[0_0_15px_rgba(34,197,94,0.4)]'
               : 'text-gray-400 hover:text-white'
           }`}
         >
           <Sprout className="w-4 h-4" />
-          <span>Organic & Bio-Control</span>
+          <span>{t('tabOrganic')}</span>
         </button>
 
         <button
           onClick={() => setActiveTab('chemical')}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
             activeTab === 'chemical'
               ? 'bg-emerald-500 text-black shadow-[0_0_15px_rgba(34,197,94,0.4)]'
               : 'text-gray-400 hover:text-white'
           }`}
         >
           <FlaskConical className="w-4 h-4" />
-          <span>Chemical Solutions</span>
+          <span>{t('tabChemical')}</span>
         </button>
 
         <button
           onClick={() => setActiveTab('cultural')}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
             activeTab === 'cultural'
               ? 'bg-emerald-500 text-black shadow-[0_0_15px_rgba(34,197,94,0.4)]'
               : 'text-gray-400 hover:text-white'
           }`}
         >
           <Tractor className="w-4 h-4" />
-          <span>Cultural & Agronomic</span>
+          <span>{t('tabCultural')}</span>
         </button>
       </div>
 
-      {/* Tab 1: Organic & Bio-Control */}
+      {/* 4. Tab 1: Organic & Bio-Control */}
       {activeTab === 'organic' && (
         <div className="space-y-4 animate-fadeIn">
           <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center gap-3 text-xs text-emerald-300">
             <Info className="w-4 h-4 flex-shrink-0 text-emerald-400" />
-            <span>Bio-control agents preserve soil microbiome and leave zero synthetic residues in onion bulbs.</span>
+            <span>{t('organicNote')}</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {disease.organicTreatments.map((item, idx) => (
+            {locDisease.organicTreatments?.map((item, idx) => (
               <div 
                 key={idx} 
                 className="p-5 rounded-2xl bg-[#082012] border border-emerald-500/20 hover:border-emerald-400/40 transition-all space-y-3 flex flex-col justify-between"
@@ -141,7 +206,9 @@ export default function TreatmentCard({ disease }) {
                 </div>
                 
                 <div className="pt-3 border-t border-emerald-500/15">
-                  <span className="text-[11px] font-semibold text-emerald-400 uppercase tracking-wide">Recommended Dosage:</span>
+                  <span className="text-[11px] font-semibold text-emerald-400 uppercase tracking-wide">
+                    {t('recommendedDosage')}
+                  </span>
                   <div className="text-sm font-mono font-bold text-white bg-black/40 px-3 py-1.5 rounded-lg mt-1 border border-emerald-500/20">
                     {item.dosage}
                   </div>
@@ -152,16 +219,16 @@ export default function TreatmentCard({ disease }) {
         </div>
       )}
 
-      {/* Tab 2: Chemical Solutions */}
+      {/* 5. Tab 2: Chemical Solutions */}
       {activeTab === 'chemical' && (
         <div className="space-y-4 animate-fadeIn">
           <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center gap-3 text-xs text-amber-300">
             <AlertTriangle className="w-4 h-4 flex-shrink-0 text-amber-400" />
-            <span>Adhere strictly to waiting periods before harvest (Pre-Harvest Interval) and wear protective mask & gloves.</span>
+            <span>{t('chemicalNote')}</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {disease.chemicalTreatments.map((chem, idx) => (
+            {locDisease.chemicalTreatments?.map((chem, idx) => (
               <div 
                 key={idx} 
                 className="p-5 rounded-2xl bg-[#082012] border border-emerald-500/20 hover:border-emerald-400/40 transition-all space-y-3 flex flex-col justify-between"
@@ -178,13 +245,13 @@ export default function TreatmentCard({ disease }) {
 
                 <div className="space-y-2 pt-3 border-t border-emerald-500/15">
                   <div>
-                    <span className="text-[11px] text-gray-400">Target Dosage:</span>
+                    <span className="text-[11px] text-gray-400">{t('targetDosage')}</span>
                     <div className="text-sm font-mono font-bold text-emerald-300 bg-black/40 px-2.5 py-1 rounded-md border border-emerald-500/20 mt-0.5">
                       {chem.dosage}
                     </div>
                   </div>
                   <div className="text-xs text-gray-300">
-                    <span className="text-gray-400">Interval:</span> {chem.interval}
+                    <span className="text-gray-400">{t('interval')}</span> {chem.interval}
                   </div>
                 </div>
               </div>
@@ -193,22 +260,24 @@ export default function TreatmentCard({ disease }) {
         </div>
       )}
 
-      {/* Tab 3: Cultural & Agronomic */}
+      {/* 6. Tab 3: Cultural & Agronomic */}
       {activeTab === 'cultural' && (
         <div className="space-y-4 animate-fadeIn">
           <div className="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center gap-3 text-xs text-blue-300">
             <Tractor className="w-4 h-4 flex-shrink-0 text-blue-400" />
-            <span>Cultural controls modify field humidity microclimates and break fungal spore survival cycles.</span>
+            <span>{t('culturalNote')}</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {disease.prevention.map((practice, idx) => (
+            {locDisease.prevention?.map((practice, idx) => (
               <div key={idx} className="p-4 rounded-2xl bg-[#082012] border border-emerald-500/20 flex items-start gap-3.5">
                 <div className="w-6 h-6 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-400 flex-shrink-0 mt-0.5">
                   <Check className="w-3.5 h-3.5 stroke-[3]" />
                 </div>
                 <div>
-                  <h5 className="text-sm font-bold text-white">Agronomic Protocol #{idx + 1}</h5>
+                  <h5 className="text-sm font-bold text-white">
+                    {t('agronomicProtocol')}{idx + 1}
+                  </h5>
                   <p className="text-xs text-gray-300 mt-1 leading-relaxed">{practice}</p>
                 </div>
               </div>

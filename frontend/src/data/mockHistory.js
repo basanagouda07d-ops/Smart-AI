@@ -4,7 +4,7 @@ export const initialScanHistory = [
     date: '2026-11-17 14:32',
     diseaseName: 'Early Blight',
     diseaseId: 'early_blight',
-    confidence: 97.3,
+    confidence: 87.3,
     severity: 'High',
     location: 'North Field - Plot B4',
     treatmentStatus: 'Action Required',
@@ -90,7 +90,7 @@ export const diseaseDistributionData = [
 ];
 
 export const modelAccuracyData = [
-  { disease: 'Early Blight', accuracy: 97.3, samples: 480 },
+  { disease: 'Early Blight', accuracy: 87.3, samples: 480 },
   { disease: 'Purple Blotch', accuracy: 96.8, samples: 520 },
   { disease: 'Stemphylium', accuracy: 98.1, samples: 440 },
   { disease: 'Downy Mildew', accuracy: 95.9, samples: 390 },

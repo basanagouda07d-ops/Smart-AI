@@ -4,6 +4,27 @@ import { authLogin, authAdminLogin, authRegister, authGoogle, authGetMe } from '
 
 const AuthContext = createContext(null);
 
+export function extractApiError(err, fallback = 'Authentication request failed.') {
+  if (!err) return fallback;
+  if (!err.response) {
+    if (err.code === 'ECONNABORTED') {
+      return 'Authentication server took too long to respond. Please try again.';
+    }
+    return 'Unable to reach authentication server. Please ensure the backend API is running.';
+  }
+  const detail = err.response?.data?.detail;
+  if (typeof detail === 'string' && detail.trim()) {
+    return detail;
+  }
+  if (Array.isArray(detail) && detail.length > 0) {
+    return detail.map((item) => item?.msg || JSON.stringify(item)).join(' ');
+  }
+  if (detail && typeof detail === 'object') {
+    return detail.msg || detail.message || fallback;
+  }
+  return err.message || fallback;
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -16,7 +37,6 @@ export function AuthProvider({ children }) {
 
       if (token) {
         try {
-          // Verify JWT with backend /api/auth/me
           const verifiedUser = await authGetMe();
           if (verifiedUser && verifiedUser.email) {
             const fullUser = {
@@ -29,17 +49,22 @@ export function AuthProvider({ children }) {
             return;
           }
         } catch (err) {
-          console.warn('JWT session expired or invalid on backend:', err.message);
-          localStorage.removeItem('agriai_jwt_token');
-          localStorage.removeItem('agriai_active_session');
+          const status = err.response?.status;
+          console.warn('JWT session check notice:', err.message);
+          // Only invalidate stored credentials on explicit auth rejection (401/403/404)
+          if (status === 401 || status === 403 || status === 404) {
+            localStorage.removeItem('agriai_jwt_token');
+            localStorage.removeItem('agriai_active_session');
+          }
         }
       }
 
-      // Fallback to valid cached session if offline
+      // Fallback to valid cached session if backend is temporarily offline/restarting
       if (cachedSession) {
         try {
           const parsed = JSON.parse(cachedSession);
-          if (parsed && parsed.email && isValidGmail(parsed.email)) {
+          const isRoleAdmin = (parsed?.role || '').toLowerCase().includes('admin');
+          if (parsed && parsed.email && (isRoleAdmin || isValidGmail(parsed.email))) {
             setUser(parsed);
           } else {
             localStorage.removeItem('agriai_active_session');
@@ -59,16 +84,16 @@ export function AuthProvider({ children }) {
     const cleanEmail = email.trim().toLowerCase();
 
     if (!isValidGmail(cleanEmail)) {
-      return { 
-        success: false, 
-        error: 'Authentication requires a valid Gmail account (e.g. yourname@gmail.com).' 
+      return {
+        success: false,
+        error: 'Authentication requires a valid Gmail account (e.g. yourname@gmail.com).'
       };
     }
 
     if (!password || password.length < 6) {
-      return { 
-        success: false, 
-        error: 'Please enter your password (minimum 6 characters).' 
+      return {
+        success: false,
+        error: 'Please enter your password (minimum 6 characters).'
       };
     }
 
@@ -82,8 +107,7 @@ export function AuthProvider({ children }) {
         return { success: true, user: response.user };
       }
     } catch (err) {
-      const msg = err.response?.data?.detail || err.message || 'Login failed. Please check your credentials.';
-      return { success: false, error: msg };
+      return { success: false, error: extractApiError(err, 'Login failed. Please check your credentials.') };
     }
 
     return { success: false, error: 'Authentication could not be established with backend.' };
@@ -93,9 +117,9 @@ export function AuthProvider({ children }) {
     const cleanEmail = userData.email.trim().toLowerCase();
 
     if (!isValidGmail(cleanEmail)) {
-      return { 
-        success: false, 
-        error: 'Please use a valid Gmail address (@gmail.com) for authentication.' 
+      return {
+        success: false,
+        error: 'Please use a valid Gmail address (@gmail.com) for authentication.'
       };
     }
 
@@ -125,8 +149,7 @@ export function AuthProvider({ children }) {
         return { success: true, user: response.user };
       }
     } catch (err) {
-      const msg = err.response?.data?.detail || err.message || 'Registration failed. Please try again.';
-      return { success: false, error: msg };
+      return { success: false, error: extractApiError(err, 'Registration failed. Please try again.') };
     }
 
     return { success: false, error: 'Unable to register account with backend.' };
@@ -137,9 +160,9 @@ export function AuthProvider({ children }) {
     let name = googleUserPayload?.name?.trim() || 'Google User';
 
     if (!email || !isValidGmail(email)) {
-      return { 
-        success: false, 
-        error: 'Google authentication failed: Account must have a valid @gmail.com address.' 
+      return {
+        success: false,
+        error: 'Google authentication failed: Account must have a valid @gmail.com address.'
       };
     }
 
@@ -159,8 +182,7 @@ export function AuthProvider({ children }) {
         return { success: true, user: response.user };
       }
     } catch (err) {
-      const msg = err.response?.data?.detail || err.message || 'Google OAuth failed with backend.';
-      return { success: false, error: msg };
+      return { success: false, error: extractApiError(err, 'Google OAuth failed with backend.') };
     }
 
     return { success: false, error: 'Google authentication could not be completed.' };
@@ -187,15 +209,14 @@ export function AuthProvider({ children }) {
         return { success: true, user: response.user };
       }
     } catch (err) {
-      const msg = err.response?.data?.detail || err.message || 'Administrator authentication failed.';
-      return { success: false, error: msg };
+      return { success: false, error: extractApiError(err, 'Administrator authentication failed.') };
     }
 
     return { success: false, error: 'Administrator authentication could not be completed.' };
   };
 
   const isAdmin = !!(user && (
-    (user.role || '').toLowerCase() === 'admin' || 
+    (user.role || '').toLowerCase() === 'admin' ||
     (user.role || '').toLowerCase() === 'administrator'
   ));
 

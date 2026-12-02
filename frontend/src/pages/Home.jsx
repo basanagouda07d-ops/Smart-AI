@@ -1,16 +1,17 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import HeroSection from '../components/HeroSection';
+import FeedbackSection from '../components/FeedbackSection';
 import { diseasesData } from '../data/diseasesData';
-import { 
-  Scan, 
-  Cpu, 
-  ShieldCheck, 
-  ArrowRight, 
-  CheckCircle2, 
-  HelpCircle, 
-  ChevronDown, 
-  Upload, 
+import {
+  Scan,
+  Cpu,
+  ShieldCheck,
+  ArrowRight,
+  CheckCircle2,
+  HelpCircle,
+  ChevronDown,
+  Upload,
   Sparkles,
   TrendingUp,
   Activity,
@@ -156,32 +157,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 4. Live Statistics & AI Metric Highlights */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
-          <div className="glass-card p-6 rounded-2xl text-center space-y-1">
-            <div className="text-3xl sm:text-4xl font-black text-emerald-400 font-mono">4,502</div>
-            <div className="text-xs sm:text-sm font-semibold text-gray-300">Training Images</div>
-            <div className="text-[11px] text-gray-500">Augmented field dataset</div>
-          </div>
-          <div className="glass-card p-6 rounded-2xl text-center space-y-1">
-            <div className="text-3xl sm:text-4xl font-black text-emerald-400 font-mono">83.4%</div>
-            <div className="text-xs sm:text-sm font-semibold text-gray-300">Model Accuracy</div>
-            <div className="text-[11px] text-gray-500">Holdout validation dataset</div>
-          </div>
-          <div className="glass-card p-6 rounded-2xl text-center space-y-1">
-            <div className="text-3xl sm:text-4xl font-black text-emerald-400 font-mono">SQLite</div>
-            <div className="text-xs sm:text-sm font-semibold text-gray-300">Backend Storage</div>
-            <div className="text-[11px] text-gray-500">Persistent scan records</div>
-          </div>
-          <div className="glass-card p-6 rounded-2xl text-center space-y-1">
-            <div className="text-3xl sm:text-4xl font-black text-emerald-400 font-mono">&lt; 150ms</div>
-            <div className="text-xs sm:text-sm font-semibold text-gray-300">Inference Latency</div>
-            <div className="text-[11px] text-gray-500">Real-time edge diagnosis</div>
-          </div>
-        </div>
-      </section>
-
       {/* 5. Frequently Asked Questions */}
       <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         <div className="text-center space-y-2">
@@ -205,9 +180,8 @@ export default function Home() {
               >
                 <span>{faq.q}</span>
                 <ChevronDown
-                  className={`w-5 h-5 text-emerald-400 transition-transform duration-300 ${
-                    activeFaq === idx ? 'rotate-180 text-emerald-300' : ''
-                  }`}
+                  className={`w-5 h-5 text-emerald-400 transition-transform duration-300 ${activeFaq === idx ? 'rotate-180 text-emerald-300' : ''
+                    }`}
                 />
               </button>
               {activeFaq === idx && (
@@ -219,6 +193,10 @@ export default function Home() {
           ))}
         </div>
       </section>
+
+      {/* 6. Grower Community Feedback & Reviews Section */}
+      <FeedbackSection />
+
     </div>
   );
 }

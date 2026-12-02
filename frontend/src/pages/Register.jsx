@@ -34,6 +34,7 @@ export default function Register() {
   const [googleModalOpen, setGoogleModalOpen] = useState(false);
   const [googleEmail, setGoogleEmail] = useState('');
   const [googleName, setGoogleName] = useState('');
+  const [googleError, setGoogleError] = useState('');
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -85,8 +86,9 @@ export default function Register() {
 
   const handleGoogleSubmit = async (e) => {
     e.preventDefault();
+    setGoogleError('');
     if (!isValidGmail(googleEmail)) {
-      setErrorMessage('Google registration requires an active @gmail.com address.');
+      setGoogleError('Google registration requires an active @gmail.com address.');
       return;
     }
 
@@ -101,7 +103,7 @@ export default function Register() {
       setGoogleModalOpen(false);
       navigate('/', { replace: true });
     } else {
-      setErrorMessage(result.error);
+      setGoogleError(result.error);
     }
   };
 
@@ -275,7 +277,7 @@ export default function Register() {
           {/* Google Button */}
           <button
             type="button"
-            onClick={() => setGoogleModalOpen(true)}
+            onClick={() => { setErrorMessage(''); setGoogleError(''); setGoogleModalOpen(true); }}
             className="w-full flex items-center justify-center gap-3 px-4 py-2.5 sm:py-3 rounded-xl border border-emerald-500/25 hover:border-emerald-400/50 bg-[#07170c] hover:bg-[#0a2012] text-gray-200 text-xs sm:text-sm font-semibold transition-all"
           >
             <svg className="w-4 h-4" viewBox="0 0 24 24">
@@ -321,6 +323,13 @@ export default function Register() {
             </div>
 
             <p className="text-xs text-gray-400">Register instantly using your personal or enterprise Google / Gmail account.</p>
+
+            {googleError && (
+              <div className="p-2.5 rounded-xl bg-red-950/60 border border-red-500/40 text-red-300 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 text-red-400" />
+                <span>{googleError}</span>
+              </div>
+            )}
 
             <form onSubmit={handleGoogleSubmit} className="space-y-3">
               <div className="space-y-1 text-xs">

@@ -18,6 +18,7 @@ import {
   authResetPassword
 } from '../services/api';
 import { isValidGmail } from '../utils/validators';
+import { extractApiError } from '../context/AuthContext';
 
 export default function ForgotPasswordModal({ isOpen, onClose, initialEmail = '', onPasswordResetSuccess }) {
   // Steps: 'request' | 'verify' | 'reset' | 'success'
@@ -33,7 +34,6 @@ export default function ForgotPasswordModal({ isOpen, onClose, initialEmail = ''
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [infoMessage, setInfoMessage] = useState('');
-  const [devOtpHint, setDevOtpHint] = useState('');
 
   // Resend cooldown timer
   const [countdown, setCountdown] = useState(0);
@@ -48,7 +48,6 @@ export default function ForgotPasswordModal({ isOpen, onClose, initialEmail = ''
       setConfirmPassword('');
       setErrorMessage('');
       setInfoMessage('');
-      setDevOtpHint('');
       setCountdown(0);
     }
   }, [isOpen, initialEmail]);
@@ -88,16 +87,12 @@ export default function ForgotPasswordModal({ isOpen, onClose, initialEmail = ''
         setStep('verify');
         setCountdown(60);
         setInfoMessage(res.message || `Verification code sent to ${cleanEmail}.`);
-        if (res.devOtp) {
-          setDevOtpHint(res.devOtp);
-        }
       } else {
         setErrorMessage(res.message || 'Unable to dispatch verification code. Please try again.');
       }
     } catch (err) {
       setIsLoading(false);
-      const detail = err.response?.data?.detail || err.message || 'Failed to send OTP code.';
-      setErrorMessage(detail);
+      setErrorMessage(extractApiError(err, 'Failed to send OTP code.'));
     }
   };
 
@@ -126,8 +121,7 @@ export default function ForgotPasswordModal({ isOpen, onClose, initialEmail = ''
       }
     } catch (err) {
       setIsLoading(false);
-      const detail = err.response?.data?.detail || err.message || 'Invalid verification code.';
-      setErrorMessage(detail);
+      setErrorMessage(extractApiError(err, 'Invalid verification code.'));
     }
   };
 
@@ -161,8 +155,7 @@ export default function ForgotPasswordModal({ isOpen, onClose, initialEmail = ''
       }
     } catch (err) {
       setIsLoading(false);
-      const detail = err.response?.data?.detail || err.message || 'Failed to update password.';
-      setErrorMessage(detail);
+      setErrorMessage(extractApiError(err, 'Failed to update password.'));
     }
   };
 
@@ -219,18 +212,16 @@ export default function ForgotPasswordModal({ isOpen, onClose, initialEmail = ''
           </div>
         )}
 
-        {/* Dev OTP Helper Badge */}
-        {devOtpHint && step === 'verify' && (
-          <div className="p-2.5 rounded-xl bg-purple-900/40 border border-purple-400/40 text-purple-200 text-xs flex items-center justify-between">
-            <span>Development Code:</span>
-            <button
-              type="button"
-              onClick={() => setOtp(devOtpHint)}
-              className="font-mono font-bold px-2 py-0.5 rounded bg-purple-600 hover:bg-purple-500 text-white cursor-pointer shadow-sm"
-              title="Click to auto-fill"
-            >
-              {devOtpHint} (Auto-Fill)
-            </button>
+        {/* Real-World Email Dispatch Notice */}
+        {step === 'verify' && (
+          <div className="p-3 rounded-xl bg-emerald-950/50 border border-emerald-500/40 text-emerald-200 text-xs flex items-start gap-2.5 animate-fadeIn">
+            <Mail className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-emerald-300">Verification Email Dispatched</p>
+              <p className="text-gray-300 text-[11px] leading-relaxed mt-0.5">
+                Check your Gmail inbox for the 6-digit code from <strong>AgriAI Account Security</strong>. Enter the code in the box below to reset your password.
+              </p>
+            </div>
           </div>
         )}
 

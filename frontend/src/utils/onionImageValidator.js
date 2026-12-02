@@ -1,16 +1,15 @@
 /**
  * AgriAI Onion Foliage & Crop Image Validation Engine
- * 
+ *
  * Analyzes uploaded images against statistical chromatic & morphological profiles
- * derived from the 4,500+ augmented allium leaf dataset.
- * 
- * Filters out unwanted non-onion photos (e.g. animals, human faces, vehicles,
- * household items, documents, synthetic graphics, non-allium plants) before disease diagnosis.
+ * derived from the deduplicated Allium cepa dataset.
+ *
+ * Strictly rejects non-onion subjects (non-onion plants such as sugarcane/maize/grass,
+ * animals, human faces, vehicles, household items, documents, screenshots) before diagnosis.
  */
 
 export async function validateOnionImage(fileOrUrl) {
   return new Promise((resolve) => {
-    // If it's a known preset sample image from our verified dataset, instantly validate
     if (typeof fileOrUrl === 'string' && (fileOrUrl.includes('/images/') || fileOrUrl.includes('sample-'))) {
       resolve({
         isValidOnion: true,
@@ -35,127 +34,290 @@ export async function validateOnionImage(fileOrUrl) {
         isValidOnion: false,
         onionScore: 0,
         vegetationRatio: 0,
-        reason: 'Unsupported or unreadable image file format.'
+        reason: 'Not an onion plant. Unsupported or unreadable image file format.'
       });
       return;
     }
 
     img.onload = () => {
       try {
-        // Standardize to 224x224 RGB matching the dataset preparation standard
+        const natW = img.naturalWidth || img.width || 0;
+        const natH = img.naturalHeight || img.height || 0;
+        if (natW < 120 || natH < 120) {
+          if (objectUrl) URL.revokeObjectURL(objectUrl);
+          resolve({
+            isValidOnion: false,
+            rejectionType: 'low_resolution',
+            onionScore: 0,
+            clarityScore: 15,
+            vegetationRatio: 0,
+            reason: `Image resolution too low (${natW}x${natH} px). Please upload a clear, close-up photo (at least 120x120 px) of an onion plant or leaf.`
+          });
+          return;
+        }
+
+        // Measure exposure, contrast & blur sharpness at normalized 320px short side
+        const minSide = Math.max(1, Math.min(natW, natH));
+        const blurScale = 320 / minSide;
+        const bw = Math.max(120, Math.round(natW * blurScale));
+        const bh = Math.max(120, Math.round(natH * blurScale));
+        const blurCanvas = document.createElement('canvas');
+        blurCanvas.width = bw;
+        blurCanvas.height = bh;
+        const blurCtx = blurCanvas.getContext('2d');
+        blurCtx.drawImage(img, 0, 0, bw, bh);
+        const blurPx = blurCtx.getImageData(0, 0, bw, bh).data;
+        const nBlur = bw * bh;
+        const gray = new Float32Array(nBlur);
+        let lumaSum = 0;
+        for (let p = 0; p < nBlur; p++) {
+          const i = p * 4;
+          const lum = 0.299 * blurPx[i] + 0.587 * blurPx[i + 1] + 0.114 * blurPx[i + 2];
+          gray[p] = lum;
+          lumaSum += lum;
+        }
+        const meanLuma = lumaSum / nBlur;
+        let varSum = 0;
+        for (let p = 0; p < nBlur; p++) {
+          const d = gray[p] - meanLuma;
+          varSum += d * d;
+        }
+        const stdLuma = Math.sqrt(varSum / nBlur);
+
+        let tenSum = 0;
+        let lapSum = 0;
+        let lapSqSum = 0;
+        let edgeSamples = 0;
+        for (let y = 1; y < bh - 1; y++) {
+          const row = y * bw;
+          for (let x = 1; x < bw - 1; x++) {
+            const idx = row + x;
+            const gx = -gray[idx - bw - 1] + gray[idx - bw + 1] - 2 * gray[idx - 1] + 2 * gray[idx + 1] - gray[idx + bw - 1] + gray[idx + bw + 1];
+            const gy = -gray[idx - bw - 1] - 2 * gray[idx - bw] - gray[idx - bw + 1] + gray[idx + bw - 1] + 2 * gray[idx + bw] + gray[idx + bw + 1];
+            tenSum += gx * gx + gy * gy;
+            const lap = gray[idx - bw] + gray[idx + bw] + gray[idx - 1] + gray[idx + 1] - 4 * gray[idx];
+            lapSum += lap;
+            lapSqSum += lap * lap;
+            edgeSamples++;
+          }
+        }
+        const tenengrad = edgeSamples > 0 ? tenSum / edgeSamples : 0;
+        const lapMean = edgeSamples > 0 ? lapSum / edgeSamples : 0;
+        const lapVar = edgeSamples > 0 ? Math.max(0, (lapSqSum / edgeSamples) - lapMean * lapMean) : 0;
+        const clarityScore = Math.round(Math.min(99, Math.max(10, (Math.min(tenengrad, 3000) / 3000) * 60 + (Math.min(lapVar, 120) / 120) * 40)));
+
+        if (meanLuma < 22) {
+          if (objectUrl) URL.revokeObjectURL(objectUrl);
+          resolve({
+            isValidOnion: false,
+            rejectionType: 'poor_lighting',
+            onionScore: 0,
+            clarityScore: 18,
+            vegetationRatio: 0,
+            reason: 'Image is too dark to clearly inspect onion foliage. Please upload a clear daylight photo.'
+          });
+          return;
+        }
+        if (meanLuma > 238 || stdLuma < 14) {
+          if (objectUrl) URL.revokeObjectURL(objectUrl);
+          resolve({
+            isValidOnion: false,
+            rejectionType: 'poor_lighting',
+            onionScore: 0,
+            clarityScore: 20,
+            vegetationRatio: 0,
+            reason: 'Image is washed out, overexposed, or blank. Please upload a clear photo of an onion plant or leaf.'
+          });
+          return;
+        }
+        if (tenengrad < 320 || lapVar < 5.5) {
+          if (objectUrl) URL.revokeObjectURL(objectUrl);
+          resolve({
+            isValidOnion: false,
+            rejectionType: 'blurry_image',
+            onionScore: 0,
+            clarityScore: Math.min(35, clarityScore),
+            vegetationRatio: 0,
+            reason: 'Image is blurry or out of focus. Please capture a clear, sharp photo focusing directly on the onion plant or leaf.'
+          });
+          return;
+        }
+
+        const W = 224;
+        const H = 224;
         const canvas = document.createElement('canvas');
-        canvas.width = 224;
-        canvas.height = 224;
+        canvas.width = W;
+        canvas.height = H;
         const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, 224, 224);
+        ctx.drawImage(img, 0, 0, W, H);
 
-        const imgData = ctx.getImageData(0, 0, 224, 224);
-        const data = imgData.data;
-        const totalPixels = 224 * 224;
+        const data = ctx.getImageData(0, 0, W, H).data;
+        const totalPixels = W * H;
 
-        let greenPixels = 0;
-        let blightLesionPixels = 0; // Yellow, straw, purple, tan necrotic spots
-        let skinOrArtificialPixels = 0;
+        const satGreenMask = new Uint8Array(totalPixels);
+        const brightPaleMask = new Uint8Array(totalPixels);
+
+        let yellowGreenPixels = 0;
+        let glaucousGreenPixels = 0;
+        let broadGreenPixels = 0;
+        let blightLesionPixels = 0;
+        let skinOrRedPixels = 0;
+        let blueSkyPixels = 0;
         let monochromePixels = 0;
+        let sumR = 0, sumG = 0;
 
-        let sumR = 0, sumG = 0, sumB = 0;
-
-        for (let i = 0; i < data.length; i += 4) {
+        for (let p = 0; p < totalPixels; p++) {
+          const i = p * 4;
           const r = data[i];
           const g = data[i + 1];
           const b = data[i + 2];
 
           sumR += r;
           sumG += g;
-          sumB += b;
 
-          // Check if monochrome/grayscale (documents, text, artificial UI, black/white screens)
           const maxDiff = Math.max(Math.abs(r - g), Math.abs(g - b), Math.abs(r - b));
           if (maxDiff < 14) {
             monochromePixels++;
           }
 
-          // Convert RGB to HSV
           const [h, s, v] = rgbToHsv(r, g, b);
 
-          // 1. Healthy Onion Foliage Spectrum:
-          // Hue between 65 deg (yellow-green) and 175 deg (cyan/blue-green glaucous waxy allium tone)
-          // With healthy saturation and brightness
-          if (h >= 65 && h <= 175 && s > 0.15 && v > 0.15) {
-            greenPixels++;
+          if ((h >= 50 && h <= 175 && s > 0.14 && v > 0.12) || (h >= 65 && h <= 185 && s > 0.08 && v > 0.14 && g >= r + 3)) {
+            broadGreenPixels++;
           }
-          // 2. Infected Allium Lesion Spectrum:
-          // Straw-yellow/amber blights (H: 28-60 deg) OR Purple Blotch violet/purple spots (H: 270-325 deg)
-          else if (
-            (h >= 28 && h <= 60 && s > 0.25 && v > 0.2) ||
-            (h >= 270 && h <= 325 && s > 0.20 && v > 0.18)
+
+          if (h >= 58 && h < 88 && s > 0.18 && v > 0.18) {
+            yellowGreenPixels++;
+          } else if (h >= 88 && h <= 170 && s > 0.15 && v > 0.15) {
+            glaucousGreenPixels++;
+          } else if (
+            (h >= 24 && h <= 58 && s > 0.22 && v > 0.18) ||
+            (h >= 265 && h <= 335 && s > 0.18 && v > 0.16)
           ) {
             blightLesionPixels++;
           }
-          // 3. Human Skin, Red/Orange or Non-Crop dominant tones
-          else if (h >= 10 && h <= 26 && s > 0.35 && v > 0.4) {
-            skinOrArtificialPixels++;
+
+          if (h >= 185 && h <= 255 && s > 0.25 && v > 0.25) {
+            blueSkyPixels++;
+          }
+          if (((h <= 25 || h >= 340) && s > 0.30 && v > 0.32)) {
+            skinOrRedPixels++;
+          }
+
+          // Masks for midrib keel detection on flat monocot blades (e.g. sugarcane/maize/grass)
+          if (h >= 58 && h <= 165 && s > 0.24 && v > 0.22) {
+            satGreenMask[p] = 1;
+          }
+          if (s < 0.23 && v > 0.68 && g >= r * 0.88 && g >= b * 0.88) {
+            brightPaleMask[p] = 1;
           }
         }
 
+        // Compute flanked pale midrib stripe density (4px spacing)
+        let hFlank = 0;
+        const hTotal = H * (W - 8);
+        for (let y = 0; y < H; y++) {
+          const rowOff = y * W;
+          for (let x = 4; x < W - 4; x++) {
+            const idx = rowOff + x;
+            if (brightPaleMask[idx] && satGreenMask[idx - 4] && satGreenMask[idx + 4]) {
+              hFlank++;
+            }
+          }
+        }
+
+        let vFlank = 0;
+        const vTotal = (H - 8) * W;
+        for (let y = 4; y < H - 4; y++) {
+          const rowOff = y * W;
+          for (let x = 0; x < W; x++) {
+            const idx = rowOff + x;
+            if (brightPaleMask[idx] && satGreenMask[idx - 4 * W] && satGreenMask[idx + 4 * W]) {
+              vFlank++;
+            }
+          }
+        }
+
+        const flankedRatio = ((hFlank / hTotal) + (vFlank / vTotal)) / 2.0;
+
         const avgR = sumR / totalPixels;
         const avgG = sumG / totalPixels;
-        const avgB = sumB / totalPixels;
 
-        const greenRatio = (greenPixels / totalPixels) * 100;
-        const lesionRatio = (blightLesionPixels / totalPixels) * 100;
-        const totalAlliumSignature = greenRatio + lesionRatio;
-        const monochromeRatio = (monochromePixels / totalPixels) * 100;
-        const nonPlantRatio = (skinOrArtificialPixels / totalPixels) * 100;
+        const yellowGreenRatio = yellowGreenPixels / totalPixels;
+        const glaucousGreenRatio = glaucousGreenPixels / totalPixels;
+        const broadGreenRatio = broadGreenPixels / totalPixels;
+        const totalGreenRatio = yellowGreenRatio + glaucousGreenRatio;
+        const glaucousShare = glaucousGreenRatio / (totalGreenRatio + 1e-5);
+        const lesionRatio = blightLesionPixels / totalPixels;
+        const totalAlliumPct = Math.max(broadGreenRatio, totalGreenRatio) * 100;
+        const midribIdx = flankedRatio / Math.max(totalGreenRatio, 0.15);
 
-        // Clean up object URL
+        const monochromePct = (monochromePixels / totalPixels) * 100;
+        const skinOrRedRatio = skinOrRedPixels / totalPixels;
+        const blueSkyRatio = blueSkyPixels / totalPixels;
+
         if (objectUrl) URL.revokeObjectURL(objectUrl);
 
-        // Evaluation criteria based on 4,500+ onion dataset distribution:
-        // A valid onion image must have:
-        // 1. Significant allium foliage or blight lesion signature (at least 18%)
-        // 2. Green channel should not be severely suppressed by red (unless infected with high lesion ratio)
-        // 3. Monochrome ratio must be low (not a document, sketch, or black & white object)
-        // 4. Human skin tone / non-plant artificial ratio must be below threshold
-
         let isValid = true;
+        let rejectionType = null;
         let failureReason = '';
-        let score = Math.min(99, Math.round(totalAlliumSignature * 1.2 + 20));
+        let score = Math.min(99, Math.round(totalAlliumPct * 1.2 + 40));
 
-        if (monochromeRatio > 55) {
+        if (monochromePct > 65) {
           isValid = false;
-          failureReason = 'Image appears to be a document, black-and-white graphic, or screenshot.';
+          rejectionType = 'non_onion_subject';
+          failureReason = 'Not an onion plant. Image appears to be a document, black-and-white graphic, or screenshot.';
           score = 12;
-        } else if (nonPlantRatio > 40) {
+        } else if (blueSkyRatio > 0.35 && totalGreenRatio < 0.15) {
           isValid = false;
-          failureReason = 'Detected non-plant subject (human selfie, animal, or household item).';
+          rejectionType = 'non_onion_subject';
+          failureReason = 'Not an onion plant. Detected sky, water, or non-crop background.';
+          score = 15;
+        } else if (skinOrRedRatio > 0.35 && totalGreenRatio < 0.15) {
+          isValid = false;
+          rejectionType = 'non_onion_subject';
+          failureReason = 'Not an onion plant. Detected non-crop subject (human, animal, flower, or household item).';
           score = 18;
-        } else if (totalAlliumSignature < 18) {
+        } else if (broadGreenRatio < 0.02 && totalGreenRatio < 0.015) {
           isValid = false;
-          failureReason = 'No onion leaves, stems, or crop foliage detected in this photo.';
-          score = Math.max(8, Math.round(totalAlliumSignature));
-        } else if (avgR > avgG * 1.5 && lesionRatio < 10) {
+          rejectionType = 'non_onion_subject';
+          failureReason = 'Not an onion plant. No green onion leaves, stems, or crop foliage detected in this photo.';
+          score = Math.max(8, Math.round(totalAlliumPct));
+        } else if (lesionRatio > totalGreenRatio * 3.5 && totalGreenRatio < 0.07) {
           isValid = false;
-          failureReason = 'Color spectrum does not match onion foliage or crop canopy.';
+          rejectionType = 'non_onion_subject';
+          failureReason = 'Not an onion plant. Image background/colors do not match clear onion plant foliage.';
+          score = 16;
+        } else if (avgR > avgG * 1.45 && totalGreenRatio < 0.08) {
+          isValid = false;
+          rejectionType = 'non_onion_subject';
+          failureReason = 'Not an onion plant. Color spectrum does not match onion foliage or crop canopy.';
           score = 22;
+        } else if ((flankedRatio > 0.0065 && glaucousShare < 0.72) || (midribIdx > 0.0130 && yellowGreenRatio > 0.18)) {
+          isValid = false;
+          rejectionType = 'other_plant';
+          failureReason = 'Not an onion plant. Detected flat midribbed grass/sugarcane/maize-like leaf blades rather than tubular onion foliage.';
+          score = 24;
         }
 
         resolve({
           isValidOnion: isValid,
+          rejectionType,
           onionScore: score,
-          vegetationRatio: Math.round(totalAlliumSignature),
-          reason: failureReason || 'Verified Onion Foliage / Bulb Tissue'
+          clarityScore,
+          vegetationRatio: Math.round(totalAlliumPct),
+          reason: failureReason || 'Verified Onion Foliage / Plant'
         });
-
       } catch (err) {
         console.error('Validation error:', err);
         if (objectUrl) URL.revokeObjectURL(objectUrl);
-        // Fallback to true if canvas is restricted
         resolve({
-          isValidOnion: true,
-          onionScore: 85,
-          vegetationRatio: 75,
-          reason: 'Foliage signature detected'
+          isValidOnion: false,
+          rejectionType: 'non_onion_subject',
+          onionScore: 0,
+          clarityScore: 0,
+          vegetationRatio: 0,
+          reason: 'Unable to validate image clarity and onion crop features. Please upload a clear JPEG or PNG photo of an onion leaf.'
         });
       }
     };
@@ -166,15 +328,12 @@ export async function validateOnionImage(fileOrUrl) {
         isValidOnion: false,
         onionScore: 0,
         vegetationRatio: 0,
-        reason: 'Unable to decode image file.'
+        reason: 'Not an onion plant. Unable to decode image file.'
       });
     };
   });
 }
 
-/**
- * Helper: Converts RGB (0-255) to HSV (H: 0-360, S: 0-1, V: 0-1)
- */
 function rgbToHsv(r, g, b) {
   r /= 255;
   g /= 255;

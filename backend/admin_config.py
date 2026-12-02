@@ -10,13 +10,16 @@ ADMIN_TXT_PATH = os.path.join(os.path.dirname(__file__), "admin.txt")
 
 def load_admin_credentials_from_file():
     """
-    Parses backend/admin.txt dynamically to retrieve the administrator email and password.
-    Supports formats like:
-      administrator gmail = admin@gmail.com
-      administrator password = ADMIN2507
+    Loads administrator credentials from environment variables (ADMIN_EMAIL / ADMIN_PASSWORD)
+    first for cloud deployments, falling back to backend/admin.txt locally.
     """
-    email = "admin@gmail.com"
-    password = "ADMIN2507"
+    env_email = (os.getenv("ADMIN_EMAIL") or "").strip().lower()
+    env_pwd = (os.getenv("ADMIN_PASSWORD") or "").strip()
+    if env_email and env_pwd:
+        return env_email, env_pwd
+
+    email = env_email or "agriai456@gmail.com"
+    password = env_pwd or "ADMIN2507"
 
     if os.path.exists(ADMIN_TXT_PATH):
         try:
@@ -30,40 +33,34 @@ def load_admin_credentials_from_file():
                         k = key.strip().lower()
                         v = val.strip()
                         if "gmail" in k or "email" in k or "user" in k:
-                            email = v.lower()
+                            if not env_email:
+                                email = v.lower()
                         elif "password" in k or "pass" in k:
-                            password = v
+                            if not env_pwd:
+                                password = v
         except Exception as e:
             print(f"[AdminConfig] Warning reading admin.txt: {e}")
 
     return email, password
 
+def get_admin_email() -> str:
+    """Returns active administrator email from environment or backend/admin.txt."""
+    email, _ = load_admin_credentials_from_file()
+    return email
+
 def get_permanent_admin_profiles():
     """
-    Returns current dictionary of administrator accounts, dynamically
-    including the active credentials from backend/admin.txt.
+    Returns current dictionary of administrator accounts, strictly
+    limited exclusively to the credentials defined in backend/admin.txt.
     """
     file_email, file_pwd = load_admin_credentials_from_file()
 
     profiles = {
         file_email: {
-            "id": "usr_admin_gmail",
+            "id": "usr_admin_portal",
             "email": file_email,
             "password": file_pwd,
-            "full_name": "System Administrator",
-            "role": "Administrator",
-            "farm_name": "AgriAI Operations Center",
-            "acreage": "Enterprise Core",
-            "region": "Central Control",
-            "auth_provider": "admin_portal",
-            "created_at": "2026-01-01 00:00:00"
-        },
-        # Standard fallback alias
-        "admin@agriai.com": {
-            "id": "usr_admin_agriai",
-            "email": "admin@agriai.com",
-            "password": file_pwd,
-            "full_name": "System Administrator",
+            "full_name": "AgriAI System Administrator",
             "role": "Administrator",
             "farm_name": "AgriAI Operations Center",
             "acreage": "Enterprise Core",
@@ -77,18 +74,25 @@ def get_permanent_admin_profiles():
 def verify_permanent_admin(email: str, password: str):
     """
     Validates provided credentials against admin.txt permanent administrator profiles.
-    Returns the admin account dictionary if valid, None otherwise.
+    Strictly accepts ONLY the credentials in admin.txt.
     """
     clean_email = (email or "").strip().lower()
     clean_pwd = (password or "").strip()
 
-    profiles = get_permanent_admin_profiles()
-    admin_profile = profiles.get(clean_email)
-    if not admin_profile:
-        return None
-
-    if admin_profile["password"] == clean_pwd:
-        return admin_profile.copy()
+    file_email, file_pwd = load_admin_credentials_from_file()
+    if clean_email == file_email.lower() and clean_pwd == file_pwd:
+        return {
+            "id": "usr_admin_portal",
+            "email": file_email,
+            "password": file_pwd,
+            "full_name": "AgriAI System Administrator",
+            "role": "Administrator",
+            "farm_name": "AgriAI Operations Center",
+            "acreage": "Enterprise Core",
+            "region": "Central Control",
+            "auth_provider": "admin_portal",
+            "created_at": "2026-01-01 00:00:00"
+        }
 
     return None
 

@@ -1,11 +1,29 @@
 import axios from 'axios';
 import { diseasesData } from '../data/diseasesData';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || (typeof window !== 'undefined' && window.location.port === '5173' ? '' : 'http://127.0.0.1:8000');
+const RAW_VITE_API_URL = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+export const API_BASE_URL =
+  RAW_VITE_API_URL ||
+  (typeof window !== 'undefined' && window.location.port === '5173' ? '' : 'http://127.0.0.1:8000');
+
+/**
+ * Resolves a backend-relative upload path (e.g. /uploads/scan.jpg) or full URL
+ * against the configured API_BASE_URL, falling back safely to /images/hero-onion.jpg.
+ */
+export function resolveBackendAssetUrl(assetPath, fallback = '/images/hero-onion.jpg') {
+  if (!assetPath || typeof assetPath !== 'string') return fallback;
+  if (assetPath.startsWith('http') || assetPath.startsWith('data:') || assetPath.startsWith('blob:')) {
+    return assetPath;
+  }
+  if (assetPath.startsWith('/uploads')) {
+    return `${API_BASE_URL}${assetPath}`;
+  }
+  return assetPath;
+}
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 15000,
+  timeout: 45000,
   headers: {
     'Accept': 'application/json',
   }
@@ -89,13 +107,26 @@ export async function detectOnionDisease(fileOrBlob) {
     formData.append('image', fileOrBlob, filename);
   }
 
-  // 1. Send to backend to store image and run deep learning inference
+  // 1. Send to backend to enforce deep-learning crop gatekeeper, clarity check, and CNN inference
   try {
     const response = await apiClient.post('/api/predict', formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
     });
+
+    if (response.data && response.data.isValidOnion === false) {
+      return {
+        isValidOnion: false,
+        rejectionType: response.data.rejectionType || 'non_onion_subject',
+        onionScore: response.data.onionScore ?? 15,
+        clarityScore: response.data.clarityScore ?? 0,
+        vegetationRatio: response.data.vegetationRatio ?? 0,
+        reason: response.data.reason || 'Not an onion plant. Please upload a clear onion (Allium cepa) leaf or plant image.',
+        inferenceTimeMs: response.data.inferenceTimeMs || Math.round(performance.now() - startTime),
+        stored: false
+      };
+    }
 
     if (response.data && response.data.diseaseId) {
       const match = diseasesData.find(d => d.id === response.data.diseaseId) || diseasesData[0];
@@ -115,32 +146,21 @@ export async function detectOnionDisease(fileOrBlob) {
         foliarCoverage: response.data.foliarCoverage,
         lesionArea: response.data.lesionArea,
         chlorophyllIndex: response.data.chlorophyllIndex,
+        onionScore: response.data.onionScore,
+        clarityScore: response.data.clarityScore,
+        vegetationRatio: response.data.vegetationRatio,
         diagnosticBasis: response.data.diagnosticBasis || 'Computed by Deep Learning CNN Inference',
         source: response.data.source || 'backend_deep_learning_api',
         stored: true,
         timestamp: response.data.timestamp
       };
     }
+    throw new Error('Invalid response received from AI diagnostic server.');
   } catch (error) {
-    console.warn('Backend inference unavailable; fallback to client vision analysis:', error.message);
+    console.error('Backend deep learning verification/inference failed:', error?.response?.data || error.message);
+    const detail = error?.response?.data?.detail || error?.message || 'Diagnostic server unreachable.';
+    throw new Error(detail);
   }
-
-  // 2. Fallback to client-side mathematical image analysis if backend temporarily unreachable
-  const imageAnalysis = await performImagePixelClassification(fileOrBlob);
-  const inferenceDuration = Math.round(performance.now() - startTime);
-
-  return {
-    ...imageAnalysis.matchedDisease,
-    confidence: imageAnalysis.confidence,
-    probabilities: imageAnalysis.probabilities,
-    foliarCoverage: imageAnalysis.foliarCoverage,
-    lesionArea: imageAnalysis.lesionArea,
-    chlorophyllIndex: imageAnalysis.chlorophyllIndex,
-    diagnosticBasis: imageAnalysis.diagnosticBasis,
-    inferenceTimeMs: Math.max(80, inferenceDuration),
-    source: 'client_image_analysis_engine',
-    stored: false
-  };
 }
 
 /**
@@ -404,6 +424,47 @@ export async function getDbStatus() {
 
 export async function connectMongoDb(uri, dbName = 'agriai_db') {
   const response = await apiClient.post('/api/db/connect', { uri, dbName });
+  return response.data;
+}
+
+/**
+ * Agronomy & Engineering Support Inquiries Services
+ */
+export async function submitSupportRequest(supportData) {
+  const response = await apiClient.post('/api/support/request', supportData);
+  return response.data;
+}
+
+export async function getAdminSupportRequests() {
+  const response = await apiClient.get('/api/admin/support-requests');
+  return response.data;
+}
+
+export async function updateSupportRequestStatus(reqId, status) {
+  const response = await apiClient.patch(`/api/admin/support-requests/${reqId}/status`, { status });
+  return response.data;
+}
+
+export async function deleteSupportRequest(reqId) {
+  const response = await apiClient.delete(`/api/admin/support-requests/${reqId}`);
+  return response.data;
+}
+
+/**
+ * Grower Reviews & Platform Feedback Services
+ */
+export async function submitFeedback(feedbackData) {
+  const response = await apiClient.post('/api/feedback', feedbackData);
+  return response.data;
+}
+
+export async function getFeedbacks() {
+  const response = await apiClient.get('/api/feedback');
+  return response.data;
+}
+
+export async function deleteAdminFeedback(feedbackId) {
+  const response = await apiClient.delete(`/api/admin/feedback/${feedbackId}`);
   return response.data;
 }
 

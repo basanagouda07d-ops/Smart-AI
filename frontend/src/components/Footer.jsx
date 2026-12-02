@@ -11,9 +11,9 @@ export default function Footer() {
       <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[800px] h-40 bg-emerald-600/10 rounded-full blur-[140px] pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        
+
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 pb-12 border-b border-emerald-500/15">
-          
+
           {/* Brand Info (2 cols) */}
           <div className="lg:col-span-2 space-y-4">
             <Link to="/" className="flex items-center gap-3">
@@ -90,15 +90,15 @@ export default function Footer() {
             <div className="space-y-2.5 text-sm text-gray-400">
               <div className="flex items-center gap-2.5">
                 <Phone className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-                <span>+1 (800) AGRI-AI-HELP</span>
+                <span>+91 7795360201 AGRI-AI-HELP</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <Mail className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-                <span>support@agriai.farm</span>
+                <span>agriai456@gmail.com</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <MapPin className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-                <span>Agricultural Tech Park, Hubli</span>
+                <span>AgriAI Technology Park Mudhol, Bagalkote, Karnataka</span>
               </div>
             </div>
           </div>
@@ -117,7 +117,7 @@ export default function Footer() {
           <div className="flex items-center gap-4 flex-wrap justify-center md:justify-end">
             <div className="flex items-center gap-2 text-emerald-400/80">
               <ShieldAlert className="w-4 h-4" />
-              <span>AI Accuracy &bull; 97.3%</span>
+              <span>AI Accuracy &bull; 87%</span>
             </div>
 
             {/* Admin Login Button at Most Bottom of Desktop Page */}

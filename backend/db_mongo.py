@@ -47,12 +47,13 @@ def init_mongo(uri: Optional[str] = None) -> bool:
         
         # Configure TLS and certificate bundle for cross-platform resilience
         client_kwargs = {
-            "serverSelectionTimeoutMS": 3000,
-            "connectTimeoutMS": 3000
+            "serverSelectionTimeoutMS": 5000,
+            "connectTimeoutMS": 5000
         }
         if "mongodb+srv://" in target_uri or "ssl=true" in target_uri.lower() or "tls=true" in target_uri.lower():
             client_kwargs["tlsCAFile"] = certifi.where()
-            client_kwargs["tlsAllowInvalidCertificates"] = True
+            if os.getenv("MONGO_TLS_INSECURE", "false").strip().lower() in ("1", "true", "yes"):
+                client_kwargs["tlsAllowInvalidCertificates"] = True
 
         _client = MongoClient(target_uri, **client_kwargs)
         # Test connection with ping
@@ -80,16 +81,17 @@ def init_mongo(uri: Optional[str] = None) -> bool:
 def is_mongo_connected() -> bool:
     global _is_connected, _last_connection_check
     now = time.time()
-    if now - _last_connection_check > 10:  # Check every 10 seconds
+    # Use a 60s cooldown when disconnected so failed TLS/network probes never stall auth requests
+    check_interval = 15 if _is_connected else 60
+    if now - _last_connection_check > check_interval:
         _last_connection_check = now
         if _client:
             try:
                 _client.admin.command('ping')
                 _is_connected = True
-            except Exception as e:
+            except Exception:
                 _is_connected = False
         else:
-            # Try reconnecting
             _is_connected = init_mongo()
     return _is_connected
 
@@ -391,6 +393,107 @@ def mongo_get_stats() -> Optional[Dict[str, Any]]:
     }
 
 # ==========================================
+#  AGRONOMY SUPPORT REQUESTS MONGO HELPERS
+# ==========================================
+def mongo_save_support_request(req_data: dict) -> bool:
+    db = get_db()
+    if db is None:
+        return False
+    try:
+        db.support_requests.update_one({"id": req_data["id"]}, {"$set": req_data}, upsert=True)
+        return True
+    except Exception as e:
+        print(f"[MongoDB] Error saving support request: {e}")
+        return False
+
+def mongo_get_all_support_requests() -> Optional[List[Dict[str, Any]]]:
+    db = get_db()
+    if db is None:
+        return None
+    try:
+        requests = list(db.support_requests.find({}, {"_id": 0}).sort("created_at", pymongo.DESCENDING))
+        return requests
+    except Exception as e:
+        print(f"[MongoDB] Error getting support requests: {e}")
+        return None
+
+def mongo_update_support_request_status(req_id: str, status: str) -> bool:
+    db = get_db()
+    if db is None:
+        return False
+    try:
+        res = db.support_requests.update_one({"id": req_id}, {"$set": {"status": status}})
+        return res.modified_count > 0 or res.matched_count > 0
+    except Exception as e:
+        print(f"[MongoDB] Error updating support request status: {e}")
+        return False
+
+def mongo_delete_support_request(req_id: str) -> bool:
+    db = get_db()
+    if db is None:
+        return False
+    try:
+        res = db.support_requests.delete_one({"id": req_id})
+        return res.deleted_count > 0
+    except Exception as e:
+        print(f"[MongoDB] Error deleting support request: {e}")
+        return False
+
+# ==========================================
+#  USER FEEDBACK & REVIEWS MONGO HELPERS
+# ==========================================
+def mongo_save_feedback(data: dict) -> bool:
+    """
+    Saves user reviews and feedback directly into the 'Reviews' collection in MongoDB Compass,
+    as well as 'feedbacks' for dual-sync reliability.
+    """
+    db = get_db()
+    if db is None:
+        return False
+    try:
+        # Primary: store in user's 'Reviews' collection (visible in MongoDB Compass)
+        db["Reviews"].update_one({"id": data["id"]}, {"$set": data}, upsert=True)
+        # Secondary: keep 'feedbacks' collection synchronized
+        db["feedbacks"].update_one({"id": data["id"]}, {"$set": data}, upsert=True)
+        return True
+    except Exception as e:
+        print(f"[MongoDB] Error saving review to MongoDB Compass collection: {e}")
+        return False
+
+def mongo_get_all_feedbacks() -> Optional[List[Dict[str, Any]]]:
+    """
+    Retrieves all real user reviews from MongoDB Compass 'Reviews' collection (or 'feedbacks' fallback),
+    excluding any legacy dummy seeded entries.
+    """
+    db = get_db()
+    if db is None:
+        return None
+    try:
+        real_filter = {"id": {"$not": {"$regex": "^fb_seed_"}}}
+        reviews = list(db["Reviews"].find(real_filter, {"_id": 0}).sort("created_at", pymongo.DESCENDING))
+        if not reviews:
+            reviews = list(db["feedbacks"].find(real_filter, {"_id": 0}).sort("created_at", pymongo.DESCENDING))
+        return reviews
+    except Exception as e:
+        print(f"[MongoDB] Error getting reviews: {e}")
+        return None
+
+def mongo_delete_feedback(feedback_id: str) -> bool:
+    """
+    Deletes user review from both 'Reviews' and 'feedbacks' collections in MongoDB.
+    """
+    db = get_db()
+    if db is None:
+        return False
+    try:
+        res1 = db["Reviews"].delete_one({"id": feedback_id})
+        res2 = db["feedbacks"].delete_one({"id": feedback_id})
+        return res1.deleted_count > 0 or res2.deleted_count > 0
+    except Exception as e:
+        print(f"[MongoDB] Error deleting review from MongoDB Compass: {e}")
+        return False
+
+# ==========================================
 #  SYNC SQLITE TO MONGODB
 # ==========================================
 def sync_sqlite_data_to_mongo(sqlite_db_path: str) -> Dict[str, int]:
@@ -456,6 +559,46 @@ def sync_sqlite_data_to_mongo(sqlite_db_path: str) -> Dict[str, int]:
             }
             db.scans.update_one({"id": s_dict["id"]}, {"$set": s_dict}, upsert=True)
             scans_synced += 1
+
+        # Sync Support Requests
+        try:
+            cursor.execute("SELECT * FROM support_requests")
+            for req in cursor.fetchall():
+                r_dict = {
+                    "id": req["id"],
+                    "full_name": req["full_name"],
+                    "email": req["email"],
+                    "phone": req["phone"],
+                    "farm_acreage": req["farm_acreage"],
+                    "message": req["message"],
+                    "status": req["status"],
+                    "created_at": req["created_at"]
+                }
+                db.support_requests.update_one({"id": r_dict["id"]}, {"$set": r_dict}, upsert=True)
+        except Exception:
+            pass
+
+        # Purge any legacy dummy seeded reviews and sync real Feedbacks & Reviews to MongoDB Compass collection
+        try:
+            db["Reviews"].delete_many({"id": {"$regex": "^fb_seed_"}})
+            db["feedbacks"].delete_many({"id": {"$regex": "^fb_seed_"}})
+            cursor.execute("SELECT * FROM feedbacks WHERE id NOT LIKE 'fb_seed_%'")
+            for fb in cursor.fetchall():
+                fb_dict = {
+                    "id": fb["id"],
+                    "user_name": fb["user_name"],
+                    "user_email": fb["user_email"],
+                    "rating": fb["rating"],
+                    "comment": fb["comment"],
+                    "role_or_farm": fb["role_or_farm"],
+                    "source": fb["source"],
+                    "created_at": fb["created_at"]
+                }
+                # Store in Compass collection 'Reviews' and 'feedbacks'
+                db["Reviews"].update_one({"id": fb_dict["id"]}, {"$set": fb_dict}, upsert=True)
+                db["feedbacks"].update_one({"id": fb_dict["id"]}, {"$set": fb_dict}, upsert=True)
+        except Exception as e:
+            print(f"[MongoDB] Error syncing reviews to Reviews collection: {e}")
 
         conn.close()
     except Exception as e:

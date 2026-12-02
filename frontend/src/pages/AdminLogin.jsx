@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
   Shield,
@@ -11,15 +11,20 @@ import {
   Leaf,
   Sprout,
   AlertCircle,
-  ArrowRight,
   CheckCircle2
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, extractApiError } from '../context/AuthContext';
 import ForgotPasswordModal from '../components/ForgotPasswordModal';
 
 export default function AdminLogin() {
   const navigate = useNavigate();
   const { adminLogin, isAuthenticated, isAdmin } = useAuth();
+
+  useEffect(() => {
+    if (isAuthenticated && isAdmin) {
+      navigate('/dashboard', { replace: true });
+    }
+  }, [isAuthenticated, isAdmin, navigate]);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -63,22 +68,16 @@ export default function AdminLogin() {
         setError(res?.error || 'Invalid administrator credentials. Access denied.');
       }
     } catch (err) {
-      setError('Authentication server error. Please ensure backend is active.');
+      setError(extractApiError(err, 'Authentication server error. Please ensure backend is active.'));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen relative flex items-center justify-center p-4 sm:p-6 lg:p-8 font-sans selection:bg-emerald-500 selection:text-black">
-      {/* Background Image of Lush Green Onion Crop with blur overlay */}
-      <div
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-        style={{
-          backgroundImage: `url('/images/hero-onion.jpg')`,
-        }}
-      />
-      {/* Dark & Emerald Gradient Overlay */}
+    <div className="min-h-screen relative flex items-center justify-center p-4 sm:p-6 lg:p-8 font-sans selection:bg-emerald-500 selection:text-black bg-[#031208]">
+      {/* Ambient Emerald Backdrop */}
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(16,185,129,0.22),transparent_55%),radial-gradient(circle_at_80%_80%,rgba(34,197,94,0.16),transparent_50%)]" />
       <div className="absolute inset-0 bg-gradient-to-br from-[#021307]/90 via-[#041d0e]/85 to-[#020d06]/92 backdrop-blur-[6px]" />
 
       {/* Main Container - Centered Single Admin Login Card */}

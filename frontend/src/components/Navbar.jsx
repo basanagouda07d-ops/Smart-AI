@@ -13,15 +13,20 @@ import {
   LogIn,
   User,
   LogOut,
-  ChevronDown
+  ChevronDown,
+  Globe,
+  Check
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
+  const [langDropdownOpen, setLangDropdownOpen] = useState(false);
   const navigate = useNavigate();
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
+  const { language, setLanguage, languages, currentLanguageInfo } = useLanguage();
 
   const navItems = [
     { name: 'Home', path: '/', icon: HomeIcon },
@@ -90,8 +95,59 @@ export default function Navbar() {
             })}
           </nav>
 
-          {/* Right Action Section: Login & Get Started */}
-          <div className="hidden md:flex items-center gap-3">
+          {/* Right Action Section: Regional Language Toggle & User / Login */}
+          <div className="hidden md:flex items-center gap-2.5">
+
+            {/* Regional Onion Language Toggle */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setLangDropdownOpen(!langDropdownOpen)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#071d11]/90 border border-emerald-500/25 hover:border-emerald-400 text-xs font-semibold text-gray-200 transition-all cursor-pointer shadow-xs"
+                title="Regional languages for onion growers"
+              >
+                <Globe className="w-3.5 h-3.5 text-emerald-400" />
+                <span>{currentLanguageInfo.flag}</span>
+                <span>{currentLanguageInfo.nativeName}</span>
+                <ChevronDown className="w-3 h-3 text-gray-400 ml-0.5" />
+              </button>
+
+              {langDropdownOpen && (
+                <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-[#06180e] border border-emerald-500/30 p-2 shadow-2xl space-y-1 animate-fadeIn z-50">
+                  <div className="px-2.5 py-1 text-[10px] uppercase font-bold text-emerald-400 tracking-wider border-b border-emerald-500/15">
+                    Onion Belt Regional Languages
+                  </div>
+                  {languages.map((l) => (
+                    <button
+                      key={l.code}
+                      type="button"
+                      onClick={() => {
+                        setLanguage(l.code);
+                        setLangDropdownOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs transition-colors cursor-pointer text-left ${
+                        language === l.code
+                          ? 'bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/40'
+                          : 'text-gray-300 hover:bg-emerald-900/40 hover:text-white'
+                      }`}
+                    >
+                      <div className="flex flex-col">
+                        <div className="flex items-center gap-1.5">
+                          <span>{l.flag}</span>
+                          <span className="font-bold">{l.nativeName}</span>
+                          <span className="text-[10px] text-gray-400">({l.name})</span>
+                        </div>
+                        <span className="text-[9.5px] text-emerald-400/80 font-mono mt-0.5 pl-5">
+                          {l.belt.split('(')[0]}
+                        </span>
+                      </div>
+                      {language === l.code && <Check className="w-3.5 h-3.5 text-emerald-400 stroke-[3] shrink-0" />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {isAuthenticated ? (
               <div className="relative">
                 <button
@@ -208,6 +264,31 @@ export default function Navbar() {
               </NavLink>
             );
           })}
+
+          {/* Mobile Regional Language Selector */}
+          <div className="pt-2 pb-1 border-t border-emerald-500/15">
+            <div className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+              <Globe className="w-3.5 h-3.5" />
+              <span>Language / भाषा / ಭಾಷೆ (Onion Belts)</span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {languages.map((l) => (
+                <button
+                  key={l.code}
+                  type="button"
+                  onClick={() => setLanguage(l.code)}
+                  className={`flex items-center gap-2 p-2 rounded-xl text-xs font-semibold text-left transition-all ${
+                    language === l.code
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold'
+                      : 'bg-[#061c10] text-gray-300 border border-emerald-500/15'
+                  }`}
+                >
+                  <span>{l.flag}</span>
+                  <span>{l.nativeName}</span>
+                </button>
+              ))}
+            </div>
+          </div>
 
           <div className="pt-3 border-t border-emerald-500/20 space-y-2">
             {isAuthenticated ? (

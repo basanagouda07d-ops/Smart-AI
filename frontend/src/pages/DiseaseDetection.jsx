@@ -16,18 +16,26 @@ import {
   X,
   Share2,
   Download,
-  Database
+  Database,
+  Star,
+  ThumbsUp,
+  Send,
+  MessageSquare,
+  FileDown
 } from 'lucide-react';
-import { detectOnionDisease } from '../services/api';
+import { detectOnionDisease, submitFeedback } from '../services/api';
 import { diseasesData } from '../data/diseasesData';
 import TreatmentCard from '../components/TreatmentCard';
 import { useAuth } from '../context/AuthContext';
 import { validateOnionImage } from '../utils/onionImageValidator';
+import { generateFieldReportPdf } from '../utils/generateFieldReportPdf';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function DiseaseDetection() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { language, setLanguage, languages, t, localizeDisease, currentLanguageInfo } = useLanguage();
   const fileInputRef = useRef(null);
   const videoRef = useRef(null);
 
@@ -44,6 +52,15 @@ export default function DiseaseDetection() {
   const [webcamStream, setWebcamStream] = useState(null);
   const [scanHistorySaved, setScanHistorySaved] = useState(false);
   const [certificateModalOpen, setCertificateModalOpen] = useState(false);
+
+  // Post-detection feedback states
+  const [feedbackRating, setFeedbackRating] = useState(5);
+  const [feedbackComment, setFeedbackComment] = useState('');
+  const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
+  const [feedbackSubmitting, setFeedbackSubmitting] = useState(false);
+
+  // Localized detection result based on active regional language
+  const locResult = detectionResult ? (localizeDisease(detectionResult) || detectionResult) : null;
 
   // Clean up webcam stream if component unmounts
   useEffect(() => {
@@ -84,6 +101,8 @@ export default function DiseaseDetection() {
     setImagePreviewUrl(objectUrl);
     setDetectionResult(null);
     setScanHistorySaved(false);
+    setFeedbackSubmitted(false);
+    setFeedbackComment('');
     startAnalysis(file);
   };
 
@@ -125,6 +144,26 @@ export default function DiseaseDetection() {
         processSelectedFile(file);
       }
     }, 'image/jpeg', 0.95);
+  };
+
+  const handleSubmitDetectionFeedback = async (e) => {
+    e.preventDefault();
+    setFeedbackSubmitting(true);
+    try {
+      await submitFeedback({
+        userName: user?.fullName || 'Verified Field Grower',
+        userEmail: user?.email || '',
+        rating: Number(feedbackRating),
+        comment: feedbackComment.trim() || `Diagnostic feedback for ${detectionResult?.name || 'Onion Foliage Scan'} (${detectionResult?.confidence || 95}% confidence)`,
+        roleOrFarm: user?.farmName || 'Onion Crop Field',
+        source: 'detection_result'
+      });
+      setFeedbackSubmitted(true);
+    } catch (err) {
+      console.error('Error submitting detection feedback:', err);
+    } finally {
+      setFeedbackSubmitting(false);
+    }
   };
 
   const cancelWebcam = () => {
@@ -178,6 +217,27 @@ export default function DiseaseDetection() {
       clearTimeout(t1);
       clearTimeout(t2);
       clearTimeout(t3);
+      if (result && result.isValidOnion === false) {
+        setIsScanning(false);
+        setScanProgress(0);
+        setDetectionResult(null);
+        setValidationError({
+          isValidOnion: false,
+          rejectionType: result.rejectionType || 'non_onion_subject',
+          onionScore: result.onionScore ?? 15,
+          clarityScore: result.clarityScore ?? 0,
+          vegetationRatio: result.vegetationRatio ?? 0,
+          reason: result.reason || 'Not an onion plant.'
+        });
+        return;
+      }
+      setCropValidationResult({
+        isValidOnion: true,
+        onionScore: result.onionScore ?? validation.onionScore,
+        clarityScore: result.clarityScore ?? validation.clarityScore ?? 90,
+        vegetationRatio: result.vegetationRatio ?? validation.vegetationRatio,
+        reason: 'Verified Clear Onion Foliage / Plant'
+      });
       setScanProgress(100);
       setScanPhaseText('Diagnostic completed & stored!');
       setTimeout(() => {
@@ -188,8 +248,20 @@ export default function DiseaseDetection() {
         }
       }, 350);
     } catch (err) {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
       console.error(err);
       setIsScanning(false);
+      setScanProgress(0);
+      setValidationError({
+        isValidOnion: false,
+        rejectionType: 'server_error',
+        onionScore: 0,
+        clarityScore: 0,
+        vegetationRatio: 0,
+        reason: err?.message || 'Unable to verify image with AI diagnostic server. Please ensure the backend server is running and try again.'
+      });
     }
   };
 
@@ -246,7 +318,7 @@ export default function DiseaseDetection() {
           AI Onion Disease Diagnostic Lab
         </h1>
         <p className="text-gray-400 text-sm sm:text-base max-w-2xl">
-          Upload or capture an onion leaf photo to detect Early Blight, Purple Blotch, Stemphylium Blight, or verify crop health with 97%+ accuracy.
+          Upload or capture an onion leaf photo to detect Early Blight, Purple Blotch, Stemphylium Blight, or verify crop health with 87%+ accuracy.
         </p>
       </div>
 
@@ -467,10 +539,18 @@ export default function DiseaseDetection() {
                 </div>
                 <div className="space-y-1">
                   <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-mono font-bold bg-red-500/20 text-red-300 border border-red-500/30">
-                    NON-ONION IMAGE REJECTED
+                    {['blurry_image', 'low_resolution', 'poor_lighting'].includes(validationError.rejectionType)
+                      ? 'UNCLEAR OR BLURRY IMAGE'
+                      : validationError.rejectionType === 'server_error'
+                        ? 'VERIFICATION UNAVAILABLE'
+                        : 'NOT AN ONION PLANT'}
                   </div>
                   <h3 className="text-2xl font-black text-white tracking-tight">
-                    Invalid Crop Image Detected
+                    {['blurry_image', 'low_resolution', 'poor_lighting'].includes(validationError.rejectionType)
+                      ? 'Unclear / Blurry Photo Rejected'
+                      : validationError.rejectionType === 'server_error'
+                        ? 'Diagnostic Verification Failed'
+                        : 'Not an Onion Plant'}
                   </h3>
                   <p className="text-xs text-red-300/90 font-medium">
                     {validationError.reason}
@@ -481,14 +561,15 @@ export default function DiseaseDetection() {
               <div className="p-4 rounded-2xl bg-[#090303] border border-red-500/25 space-y-3 text-xs text-gray-300">
                 <h5 className="font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
                   <Info className="w-4 h-4 text-red-400" />
-                  Dataset Verification Standard:
+                  Strict Onion Foliage &amp; Clarity Standard:
                 </h5>
                 <p className="leading-relaxed">
-                  AgriAI is calibrated specifically to inspect <strong>Allium cepa (onion)</strong> tubular foliage, leaf collars, necks, and bulbs. To avoid false diagnoses, non-crop photos (such as animals, human selfies, vehicles, documents, screenshots, or non-allium plants) are strictly rejected.
+                  AgriAI only scans <strong>clear, sharp images of Allium cepa (onion) leaves or plants</strong>. Blurry, dark, low-resolution photos and non-onion subjects (vehicles, people, objects, screenshots, or other plants) are automatically rejected.
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 font-mono text-[11px] text-gray-400">
-                  <div>• Onion Foliage signature: <span className="text-red-400 font-bold">{validationError.vegetationRatio}% (Min 18% required)</span></div>
-                  <div>• Model Onion Score: <span className="text-red-400 font-bold">{validationError.onionScore} / 100</span></div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 font-mono text-[11px] text-gray-400">
+                  <div>• Foliage detected: <span className="text-red-400 font-bold">{validationError.vegetationRatio}%</span></div>
+                  <div>• Onion Score: <span className="text-red-400 font-bold">{validationError.onionScore} / 100</span></div>
+                  <div>• Image Clarity: <span className="text-red-400 font-bold">{validationError.clarityScore ?? 0} / 100</span></div>
                 </div>
               </div>
 
@@ -541,54 +622,56 @@ export default function DiseaseDetection() {
               {/* Primary Diagnostic Summary Card */}
               <div className="glass-panel rounded-3xl p-6 sm:p-8 border border-emerald-500/30 space-y-6">
 
-                {/* Result Status Header */}
-                <div className="flex items-start justify-between gap-4 border-b border-emerald-500/20 pb-5">
-                  <div className="space-y-1">
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border border-emerald-500/30 bg-emerald-500/10 text-emerald-300">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>Verified Onion Crop ({cropValidationResult?.onionScore || 96}%) &bull; Diagnosis Confirmed</span>
-                    </div>
-                    <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-                      {detectionResult.name}
-                    </h2>
-                    <p className="text-xs font-mono italic text-emerald-400/90">
-                      Pathogen: {detectionResult.scientificName}
-                    </p>
-                  </div>
+                    {/* Result Status Header */}
+                    <div className="flex items-start justify-between gap-4 border-b border-emerald-500/20 pb-5">
+                      <div className="space-y-1">
+                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border border-emerald-500/30 bg-emerald-500/10 text-emerald-300">
+                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                          <span>Verified Onion Crop ({cropValidationResult?.onionScore || 96}%) &bull; Diagnosis Confirmed</span>
+                        </div>
+                        <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+                          {locResult ? locResult.name : detectionResult.name}
+                        </h2>
+                        <p className="text-xs font-mono italic text-emerald-400/90">
+                          Pathogen: {detectionResult.scientificName} {language !== 'en' && `(${detectionResult.name})`}
+                        </p>
+                      </div>
 
-                  {/* Confidence Badge */}
-                  <div className="flex flex-col items-end">
-                    <span className="text-[11px] font-medium text-gray-400">Image-Computed Accuracy</span>
-                    <div className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-green-300">
-                      {detectionResult.confidence}%
+                      {/* Confidence Badge */}
+                      <div className="flex flex-col items-end">
+                        <span className="text-[11px] font-medium text-gray-400">{t('accuracyScore')}</span>
+                        <div className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-green-300">
+                          {detectionResult.confidence}%
+                        </div>
+                        <span className="text-[10px] text-emerald-400/80 font-mono">
+                          Latency: {detectionResult.inferenceTimeMs}ms
+                        </span>
+                      </div>
                     </div>
-                    <span className="text-[10px] text-emerald-400/80 font-mono">
-                      Latency: {detectionResult.inferenceTimeMs}ms
-                    </span>
-                  </div>
-                </div>
 
-                {/* Key Attributes Grid */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <div className="p-3.5 rounded-2xl bg-[#061a0f] border border-emerald-500/20">
-                    <span className="text-[11px] text-gray-400">Pathology Type</span>
-                    <div className="text-sm font-bold text-white mt-0.5">{detectionResult.category}</div>
-                  </div>
+                    {/* Key Attributes Grid */}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      <div className="p-3.5 rounded-2xl bg-[#061a0f] border border-emerald-500/20">
+                        <span className="text-[11px] text-gray-400">{t('pathologyType')}</span>
+                        <div className="text-sm font-bold text-white mt-0.5">
+                          {locResult?.category || detectionResult.category}
+                        </div>
+                      </div>
 
-                  <div className="p-3.5 rounded-2xl bg-[#061a0f] border border-emerald-500/20">
-                    <span className="text-[11px] text-gray-400">Foliar Severity</span>
-                    <div className={`text-sm font-bold mt-0.5 inline-block px-2 py-0.5 rounded-md border ${detectionResult.severityColor}`}>
-                      {detectionResult.severity}
+                      <div className="p-3.5 rounded-2xl bg-[#061a0f] border border-emerald-500/20">
+                        <span className="text-[11px] text-gray-400">{t('foliarSeverity')}</span>
+                        <div className={`text-sm font-bold mt-0.5 inline-block px-2 py-0.5 rounded-md border ${detectionResult.severityColor}`}>
+                          {detectionResult.severity}
+                        </div>
+                      </div>
+
+                      <div className="p-3.5 rounded-2xl bg-[#061a0f] border border-emerald-500/20 col-span-2 sm:col-span-1">
+                        <span className="text-[11px] text-gray-400">{t('interventionUrgency')}</span>
+                        <div className="text-sm font-bold text-white mt-0.5">
+                          {detectionResult.id === 'healthy' ? t('routineMonitoring') : t('immediateAction')}
+                        </div>
+                      </div>
                     </div>
-                  </div>
-
-                  <div className="p-3.5 rounded-2xl bg-[#061a0f] border border-emerald-500/20 col-span-2 sm:col-span-1">
-                    <span className="text-[11px] text-gray-400">Intervention Urgency</span>
-                    <div className="text-sm font-bold text-white mt-0.5">
-                      {detectionResult.id === 'healthy' ? 'Routine Monitoring' : 'Immediate Spray Required'}
-                    </div>
-                  </div>
-                </div>
 
                 {/* Image-Derived Biometric Analysis */}
                 <div className="p-4 rounded-2xl bg-[#04120a] border border-emerald-500/25 space-y-2.5">
@@ -683,11 +766,20 @@ export default function DiseaseDetection() {
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <button
+                      onClick={() => generateFieldReportPdf({ ...detectionResult, imagePreviewUrl, language }, { farmerName: user?.farmName || user?.name || 'Verified Onion Grower', language })}
+                      className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-500 via-green-500 to-emerald-600 hover:from-emerald-400 hover:to-green-400 text-black shadow-[0_0_20px_rgba(34,197,94,0.35)] transition-all cursor-pointer transform hover:scale-[1.02]"
+                      title="Download full printable A4 Field Diagnostic Report with chemical and organic spray schedules"
+                    >
+                      <FileDown className="w-4 h-4 stroke-[2.5]" />
+                      <span>{t('downloadReport')}</span>
+                    </button>
+
+                    <button
                       onClick={handleSaveToHistory}
                       disabled={scanHistorySaved}
                       className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${scanHistorySaved
                           ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 cursor-default'
-                          : 'glow-btn text-black'
+                          : 'bg-[#062010] border border-emerald-500/40 text-emerald-300 hover:bg-emerald-900/40'
                         }`}
                     >
                       <CheckCircle2 className="w-4 h-4" />
@@ -723,8 +815,80 @@ export default function DiseaseDetection() {
 
       {/* Full-width Treatment Protocols Section (when result is present) */}
       {detectionResult && (
-        <div className="pt-6 animate-fadeIn">
+        <div className="pt-6 animate-fadeIn space-y-6">
           <TreatmentCard disease={detectionResult} />
+
+          {/* Post-Detection Diagnostic Feedback Block */}
+          <div className="glass-panel rounded-3xl p-6 sm:p-8 border border-emerald-500/30 bg-gradient-to-r from-[#04140a] via-[#082214] to-[#04140a] shadow-[0_0_40px_rgba(16,185,129,0.1)]">
+            {feedbackSubmitted ? (
+              <div className="text-center py-6 space-y-3 animate-fadeIn">
+                <div className="w-12 h-12 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-400 flex items-center justify-center mx-auto">
+                  <CheckCircle2 className="w-6 h-6" />
+                </div>
+                <h3 className="text-xl font-bold text-white">Diagnostic Review Submitted!</h3>
+                <p className="text-xs text-gray-300 max-w-md mx-auto leading-relaxed">
+                  Thank you for reviewing the diagnosis for <span className="text-emerald-400 font-semibold">{detectionResult.name}</span>. Your grower feedback helps continuously train and calibrate our deep learning foliar models.
+                </p>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmitDetectionFeedback} className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-emerald-500/15 pb-4">
+                  <div className="space-y-1">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-400 uppercase tracking-wider">
+                      <MessageSquare className="w-3.5 h-3.5" /> Diagnostic Feedback &amp; Review
+                    </div>
+                    <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+                      How accurate was this diagnosis for your crop?
+                    </h3>
+                    <p className="text-xs text-gray-400">
+                      Rate this scan result for <span className="text-emerald-300 font-medium">{detectionResult.name}</span> ({detectionResult.confidence}% confidence).
+                    </p>
+                  </div>
+
+                  {/* Star Rating Input */}
+                  <div className="flex items-center gap-1.5 self-start sm:self-auto bg-black/40 px-3 py-2 rounded-2xl border border-emerald-500/30">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        type="button"
+                        key={star}
+                        onClick={() => setFeedbackRating(star)}
+                        className="p-1 cursor-pointer transition-transform hover:scale-110"
+                      >
+                        <Star
+                          className={`w-6 h-6 ${feedbackRating >= star ? 'fill-amber-400 text-amber-400' : 'text-gray-600'}`}
+                        />
+                      </button>
+                    ))}
+                    <span className="text-xs font-bold text-amber-300 ml-1.5">{feedbackRating}.0</span>
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-center gap-3">
+                  <input
+                    type="text"
+                    placeholder="Optional: Add a quick grower note or comment on symptoms observed..."
+                    value={feedbackComment}
+                    onChange={(e) => setFeedbackComment(e.target.value)}
+                    className="flex-1 w-full px-4 py-2.5 rounded-xl bg-[#031309] border border-emerald-500/30 text-white text-xs placeholder-gray-500 focus:outline-none focus:border-emerald-400"
+                  />
+                  <button
+                    type="submit"
+                    disabled={feedbackSubmitting}
+                    className="w-full sm:w-auto glow-btn px-6 py-2.5 rounded-xl font-bold text-xs text-black flex items-center justify-center gap-2 cursor-pointer shadow-[0_0_20px_rgba(34,197,94,0.3)] shrink-0"
+                  >
+                    {feedbackSubmitting ? (
+                      <span>Submitting...</span>
+                    ) : (
+                      <>
+                        <Send className="w-3.5 h-3.5 stroke-[2.5]" />
+                        <span>Submit Review</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
         </div>
       )}
 
@@ -807,8 +971,15 @@ export default function DiseaseDetection() {
 
               <div className="flex items-center gap-2">
                 <button
+                  onClick={() => generateFieldReportPdf({ ...detectionResult, imagePreviewUrl, language }, { farmerName: user?.farmName || user?.name || 'Verified Onion Grower', language })}
+                  className="glow-btn px-4 py-2 rounded-xl text-xs font-bold text-black flex items-center gap-1.5"
+                >
+                  <FileDown className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <span>{t('downloadReport')}</span>
+                </button>
+                <button
                   onClick={() => window.print()}
-                  className="glow-btn px-5 py-2 rounded-xl text-xs font-bold text-black flex items-center gap-1.5"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 flex items-center gap-1.5"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Print Certificate</span>
