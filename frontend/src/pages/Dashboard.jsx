@@ -202,9 +202,9 @@ export default function Dashboard() {
     setFeedbacksLoading(true);
     try {
       const res = await getFeedbacks();
-      if (res && res.feedbacks) {
+      if (res && Array.isArray(res.feedbacks)) {
         setFeedbacksList(res.feedbacks);
-        setFeedbackStats({ total: res.total, averageRating: res.averageRating });
+        setFeedbackStats({ total: Number(res.total || 0), averageRating: Number(res.averageRating || 0) });
       }
     } catch (err) {
       console.error('Error loading feedbacks:', err);
@@ -650,7 +650,7 @@ export default function Dashboard() {
                 <span>{feedbacksList.length} {feedbacksList.length === 1 ? 'Review' : 'Reviews'}</span>
                 {feedbacksList.length > 0 && (
                   <span className="text-[10px] bg-amber-200/80 px-1.5 py-0.2 rounded-full font-mono text-amber-950 font-bold">
-                    {feedbackStats.averageRating.toFixed(1)}★
+                    {Number(feedbackStats?.averageRating || 0).toFixed(1)}★
                   </span>
                 )}
               </button>
@@ -732,1009 +732,1009 @@ export default function Dashboard() {
               className={`flex-grow flex flex-col space-y-7 ${adminSlideClass}`}
             >
 
-            {/* VIEW 1: DASHBOARD OVERVIEW (Matching the exact uploaded mockup) */}
-            {activeMenu === 'dashboard' && (
-              <div className="space-y-7">
+              {/* VIEW 1: DASHBOARD OVERVIEW (Matching the exact uploaded mockup) */}
+              {activeMenu === 'dashboard' && (
+                <div className="space-y-7">
 
-                {/* 4 STAT METRIC CARDS (Matching mockup colors & icons) */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+                  {/* 4 STAT METRIC CARDS (Matching mockup colors & icons) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
 
-                  {/* Card 1: Total Users (Light green pastel) */}
-                  <div className="bg-[#e8f7ee] border border-emerald-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between">
-                    <div>
-                      <span className="text-xs font-bold text-gray-600">Total Users</span>
-                      <div className="text-2xl sm:text-3xl font-black text-gray-900 mt-1">
-                        {totalUsersCount.toLocaleString()}
-                      </div>
-                      <div className="text-xs font-bold text-emerald-600 flex items-center gap-1 mt-1">
-                        <span>{totalUsersCount > 0 ? `↑ ${totalUsersCount} registered` : '0 registered'}</span>
-                      </div>
-                    </div>
-                    <div className="w-13 h-13 rounded-2xl bg-[#22c55e] text-white flex items-center justify-center shadow-md">
-                      <Users className="w-7 h-7" />
-                    </div>
-                  </div>
-
-                  {/* Card 2: Total Predictions (Light blue pastel) */}
-                  <div className="bg-[#ebf4fc] border border-blue-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between">
-                    <div>
-                      <span className="text-xs font-bold text-gray-600">Total Predictions</span>
-                      <div className="text-2xl sm:text-3xl font-black text-gray-900 mt-1">
-                        {totalPredictionsCount.toLocaleString()}
-                      </div>
-                      <div className="text-xs font-bold text-blue-600 flex items-center gap-1 mt-1">
-                        <span>{totalPredictionsCount > 0 ? `↑ ${totalPredictionsCount} scans` : '0%'}</span>
-                      </div>
-                    </div>
-                    <div className="w-13 h-13 rounded-2xl bg-[#0284c7] text-white flex items-center justify-center shadow-md">
-                      <Scan className="w-7 h-7" />
-                    </div>
-                  </div>
-
-                  {/* Card 3: Diseased Plants (Light orange pastel) */}
-                  <div className="bg-[#fef4ea] border border-orange-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between">
-                    <div>
-                      <span className="text-xs font-bold text-gray-600">Diseased Plants</span>
-                      <div className="text-2xl sm:text-3xl font-black text-gray-900 mt-1">
-                        {diseasedDisplay.toLocaleString()}
-                      </div>
-                      <div className="text-xs font-bold text-orange-600 flex items-center gap-1 mt-1">
-                        <span>{diseasedDisplay > 0 ? `↑ ${diseasedDisplay} (${((diseasedDisplay / (totalPredictionsCount || 1)) * 100).toFixed(0)}%)` : '0%'}</span>
-                      </div>
-                    </div>
-                    <div className="w-13 h-13 rounded-2xl bg-[#ea580c] text-white flex items-center justify-center shadow-md">
-                      <Bug className="w-7 h-7" />
-                    </div>
-                  </div>
-
-                  {/* Card 4: Healthy Plants (Light green pastel) */}
-                  <div className="bg-[#e8f7ee] border border-emerald-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between">
-                    <div>
-                      <span className="text-xs font-bold text-gray-600">Healthy Plants</span>
-                      <div className="text-2xl sm:text-3xl font-black text-gray-900 mt-1">
-                        {healthyDisplay.toLocaleString()}
-                      </div>
-                      <div className="text-xs font-bold text-emerald-600 flex items-center gap-1 mt-1">
-                        <span>{healthyDisplay > 0 ? `↑ ${healthyDisplay} (${((healthyDisplay / (totalPredictionsCount || 1)) * 100).toFixed(0)}%)` : '0%'}</span>
-                      </div>
-                    </div>
-                    <div className="w-13 h-13 rounded-2xl bg-[#16a34a] text-white flex items-center justify-center shadow-md">
-                      <Leaf className="w-7 h-7" />
-                    </div>
-                  </div>
-
-                </div>
-
-                {/* MIDDLE TWO CARDS (Disease Distribution & Detection Trends) */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-
-                  {/* Left: Disease Distribution (5 Cols) */}
-                  <div className="lg:col-span-5 bg-white rounded-2xl p-6 shadow-xs border border-gray-200/70">
-                    <div className="flex items-center gap-2 mb-4">
-                      <Leaf className="w-5 h-5 text-emerald-600" />
-                      <h3 className="text-base font-extrabold text-gray-900">Disease Distribution</h3>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                      {/* Donut Chart with total in center */}
-                      <div className="relative w-48 h-48 flex items-center justify-center flex-shrink-0">
-                        <ResponsiveContainer width="100%" height="100%">
-                          <PieChart>
-                            <Pie
-                              data={distributionData}
-                              dataKey="value"
-                              nameKey="name"
-                              cx="50%"
-                              cy="50%"
-                              innerRadius={55}
-                              outerRadius={80}
-                              paddingAngle={historyList.length > 0 ? 3 : 0}
-                            >
-                              {distributionData.map((entry, index) => (
-                                <Cell key={`cell-${index}`} fill={entry.color} />
-                              ))}
-                            </Pie>
-                            {historyList.length > 0 && (
-                              <Tooltip formatter={(value) => `${value} samples`} />
-                            )}
-                          </PieChart>
-                        </ResponsiveContainer>
-                        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                          <span className="text-xl font-black text-gray-900 leading-tight">
-                            {totalPredictionsCount.toLocaleString()}
-                          </span>
-                          <span className="text-[11px] font-bold text-gray-400">Total</span>
+                    {/* Card 1: Total Users (Light green pastel) */}
+                    <div className="bg-[#e8f7ee] border border-emerald-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between">
+                      <div>
+                        <span className="text-xs font-bold text-gray-600">Total Users</span>
+                        <div className="text-2xl sm:text-3xl font-black text-gray-900 mt-1">
+                          {totalUsersCount.toLocaleString()}
+                        </div>
+                        <div className="text-xs font-bold text-emerald-600 flex items-center gap-1 mt-1">
+                          <span>{totalUsersCount > 0 ? `↑ ${totalUsersCount} registered` : '0 registered'}</span>
                         </div>
                       </div>
-
-                      {/* Legend List on Right */}
-                      <div className="space-y-2.5 text-xs font-medium w-full sm:w-auto">
-                        {historyList.length === 0 ? (
-                          <div className="text-xs text-gray-400 py-2">
-                            0 detections recorded yet.
-                          </div>
-                        ) : (
-                          distributionData.map((item, idx) => (
-                            <div key={idx} className="flex items-center justify-between sm:justify-start gap-3">
-                              <div className="flex items-center gap-2">
-                                <span
-                                  className="w-3 h-3 rounded-full flex-shrink-0"
-                                  style={{ backgroundColor: item.color }}
-                                />
-                                <span className="text-gray-700">{item.name}</span>
-                              </div>
-                              <span className="font-bold text-gray-900">{item.percentage}%</span>
-                            </div>
-                          ))
-                        )}
+                      <div className="w-13 h-13 rounded-2xl bg-[#22c55e] text-white flex items-center justify-center shadow-md">
+                        <Users className="w-7 h-7" />
                       </div>
                     </div>
-                  </div>
 
-                  {/* Right: Detection Trends (7 Cols) */}
-                  <div className="lg:col-span-7 bg-white rounded-2xl p-6 shadow-xs border border-gray-200/70">
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="flex items-center gap-2">
-                        <BarChart2 className="w-5 h-5 text-emerald-600" />
-                        <div>
-                          <h3 className="text-base font-extrabold text-gray-900 leading-tight">Detection Trends</h3>
-                          <span className="text-[11px] text-gray-400 font-medium">Real-time scan pathology volume</span>
+                    {/* Card 2: Total Predictions (Light blue pastel) */}
+                    <div className="bg-[#ebf4fc] border border-blue-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between">
+                      <div>
+                        <span className="text-xs font-bold text-gray-600">Total Predictions</span>
+                        <div className="text-2xl sm:text-3xl font-black text-gray-900 mt-1">
+                          {totalPredictionsCount.toLocaleString()}
+                        </div>
+                        <div className="text-xs font-bold text-blue-600 flex items-center gap-1 mt-1">
+                          <span>{totalPredictionsCount > 0 ? `↑ ${totalPredictionsCount} scans` : '0%'}</span>
                         </div>
                       </div>
-                      <select
-                        value={timeRange}
-                        onChange={(e) => setTimeRange(e.target.value)}
-                        className="text-xs font-bold text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1.5 outline-none cursor-pointer hover:border-emerald-500 transition-colors"
-                      >
-                        <option value="7d">Last 7 Days</option>
-                        <option value="30d">Last 30 Days</option>
-                        <option value="all">All Time</option>
-                      </select>
+                      <div className="w-13 h-13 rounded-2xl bg-[#0284c7] text-white flex items-center justify-center shadow-md">
+                        <Scan className="w-7 h-7" />
+                      </div>
                     </div>
 
-                    <div className="h-56">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={trendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
-                          <XAxis
-                            dataKey="day"
-                            tick={{ fontSize: 11, fill: '#666' }}
-                            minTickGap={12}
-                          />
-                          <YAxis
-                            tick={{ fontSize: 11, fill: '#666' }}
-                            allowDecimals={false}
-                            domain={[0, (dataMax) => Math.max(dataMax || 0, 4)]}
-                            tickFormatter={(v) => (v >= 1000 ? `${v / 1000}k` : v)}
-                          />
-                          <Tooltip
-                            contentStyle={{
-                              backgroundColor: '#ffffff',
-                              borderRadius: '12px',
-                              border: '1px solid #e5e7eb',
-                              boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
-                              fontSize: '12px',
-                              fontWeight: '600'
-                            }}
-                            labelFormatter={(label, payload) => {
-                              if (payload && payload[0] && payload[0].payload && payload[0].payload.fullDate) {
-                                return `${label} (${payload[0].payload.fullDate})`;
-                              }
-                              return label;
-                            }}
-                          />
-                          <Legend verticalAlign="top" align="right" height={30} iconType="circle" />
-                          <Line
-                            type="monotone"
-                            dataKey="total"
-                            name="Total"
-                            stroke="#0f766e"
-                            strokeWidth={2.5}
-                            dot={{ r: 3.5, fill: '#0f766e' }}
-                            activeDot={{ r: 6 }}
-                          />
-                          <Line
-                            type="monotone"
-                            dataKey="diseased"
-                            name="Diseased"
-                            stroke="#f97316"
-                            strokeWidth={2.5}
-                            dot={{ r: 3.5, fill: '#f97316' }}
-                            activeDot={{ r: 6 }}
-                          />
-                          <Line
-                            type="monotone"
-                            dataKey="healthy"
-                            name="Healthy"
-                            stroke="#22c55e"
-                            strokeWidth={2.5}
-                            dot={{ r: 3.5, fill: '#22c55e' }}
-                            activeDot={{ r: 6 }}
-                          />
-                        </LineChart>
-                      </ResponsiveContainer>
+                    {/* Card 3: Diseased Plants (Light orange pastel) */}
+                    <div className="bg-[#fef4ea] border border-orange-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between">
+                      <div>
+                        <span className="text-xs font-bold text-gray-600">Diseased Plants</span>
+                        <div className="text-2xl sm:text-3xl font-black text-gray-900 mt-1">
+                          {diseasedDisplay.toLocaleString()}
+                        </div>
+                        <div className="text-xs font-bold text-orange-600 flex items-center gap-1 mt-1">
+                          <span>{diseasedDisplay > 0 ? `↑ ${diseasedDisplay} (${((diseasedDisplay / (totalPredictionsCount || 1)) * 100).toFixed(0)}%)` : '0%'}</span>
+                        </div>
+                      </div>
+                      <div className="w-13 h-13 rounded-2xl bg-[#ea580c] text-white flex items-center justify-center shadow-md">
+                        <Bug className="w-7 h-7" />
+                      </div>
                     </div>
-                  </div>
 
-                </div>
-
-                {/* BOTTOM SECTION: RECENT DETECTIONS TABLE (Matching Mockup) */}
-                <div className="bg-white rounded-2xl p-6 shadow-xs border border-gray-200/70 space-y-4">
-                  <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-                    <div className="flex items-center gap-2">
-                      <History className="w-5 h-5 text-emerald-600" />
-                      <h3 className="text-base font-extrabold text-gray-900">Recent Detections</h3>
+                    {/* Card 4: Healthy Plants (Light green pastel) */}
+                    <div className="bg-[#e8f7ee] border border-emerald-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between">
+                      <div>
+                        <span className="text-xs font-bold text-gray-600">Healthy Plants</span>
+                        <div className="text-2xl sm:text-3xl font-black text-gray-900 mt-1">
+                          {healthyDisplay.toLocaleString()}
+                        </div>
+                        <div className="text-xs font-bold text-emerald-600 flex items-center gap-1 mt-1">
+                          <span>{healthyDisplay > 0 ? `↑ ${healthyDisplay} (${((healthyDisplay / (totalPredictionsCount || 1)) * 100).toFixed(0)}%)` : '0%'}</span>
+                        </div>
+                      </div>
+                      <div className="w-13 h-13 rounded-2xl bg-[#16a34a] text-white flex items-center justify-center shadow-md">
+                        <Leaf className="w-7 h-7" />
+                      </div>
                     </div>
-                    <button
-                      onClick={() => setActiveMenu('history')}
-                      className="text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1 cursor-pointer"
-                    >
-                      <span>View All</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
+
                   </div>
 
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead>
-                        <tr className="border-b border-gray-100 text-gray-500 font-bold uppercase tracking-wider">
-                          <th className="py-3 px-3">#</th>
-                          <th className="py-3 px-3">Image</th>
-                          <th className="py-3 px-3">Disease</th>
-                          <th className="py-3 px-3">Confidence</th>
-                          <th className="py-3 px-3">Date &amp; Time</th>
-                          <th className="py-3 px-3 text-right">Action</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-50">
-                        {recentDetections.length === 0 ? (
-                          <tr>
-                            <td colSpan="6" className="py-8 text-center text-gray-400 font-medium">
-                              No detections recorded yet. Upload a leaf photo on the Detect page to begin scanning.
-                            </td>
-                          </tr>
-                        ) : recentDetections.map((row, index) => (
-                          <tr key={row.id || index} className="hover:bg-gray-50/80 transition-colors">
-                            <td className="py-3 px-3 font-bold text-gray-600">{index + 1}</td>
-                            <td className="py-3 px-3">
-                              <img
-                                src={row.image}
-                                alt={row.diseaseName}
-                                className="w-12 h-10 object-cover rounded-lg border border-gray-200 shadow-xs"
-                                onError={(e) => {
-                                  e.target.onerror = null;
-                                  e.target.src = '/images/hero-onion.jpg';
-                                }}
-                              />
-                            </td>
-                            <td className="py-3 px-3 font-bold text-gray-900">{row.diseaseName}</td>
-                            <td className="py-3 px-3">
-                              <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-extrabold text-[11px] border border-emerald-200">
-                                {typeof row.confidence === 'number' ? `${row.confidence}%` : row.confidence}
-                              </span>
-                            </td>
-                            <td className="py-3 px-3 text-gray-500 font-medium">{row.date}</td>
-                            <td className="py-3 px-3 text-right">
-                              <div className="inline-flex items-center gap-2">
-                                <button
-                                  onClick={() => setViewDetailModal(row)}
-                                  className="w-7 h-7 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center transition-colors shadow-xs"
-                                  title="View Details"
-                                >
-                                  <Eye className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  onClick={(e) => handleDownloadScan(row, e)}
-                                  className="w-7 h-7 rounded-lg bg-sky-600 hover:bg-sky-700 text-white flex items-center justify-center transition-colors shadow-xs"
-                                  title="Download Image"
-                                >
-                                  <Download className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  onClick={(e) => handleDeleteScan(row.id, e)}
-                                  className="w-7 h-7 rounded-lg bg-red-500 hover:bg-red-600 text-white flex items-center justify-center transition-colors shadow-xs"
-                                  title="Delete Record"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
+                  {/* MIDDLE TWO CARDS (Disease Distribution & Detection Trends) */}
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-                {/* OVERVIEW SECTION: RECENT GROWER REVIEWS & FEEDBACK (shown once users submit reviews) */}
-                {feedbacksList.length > 0 && (
-                <div className="bg-white rounded-2xl p-6 shadow-xs border border-gray-200/70 space-y-4">
-                  <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-                    <div className="flex items-center gap-2">
-                      <MessageSquare className="w-5 h-5 text-amber-500" />
-                      <h3 className="text-base font-extrabold text-gray-900">Recent Grower Reviews &amp; Feedback</h3>
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold">
-                        {feedbacksList.length} Total
-                      </span>
-                    </div>
-                    <button
-                      onClick={() => setActiveMenu('feedback')}
-                      className="text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1 cursor-pointer"
-                    >
-                      <span>Manage All Reviews</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                    {/* Left: Disease Distribution (5 Cols) */}
+                    <div className="lg:col-span-5 bg-white rounded-2xl p-6 shadow-xs border border-gray-200/70">
+                      <div className="flex items-center gap-2 mb-4">
+                        <Leaf className="w-5 h-5 text-emerald-600" />
+                        <h3 className="text-base font-extrabold text-gray-900">Disease Distribution</h3>
+                      </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {feedbacksList.slice(0, 3).map((fb) => (
-                      <div
-                        key={fb.id}
-                        className="p-4 rounded-xl bg-gray-50/80 border border-gray-200/70 flex flex-col justify-between space-y-3 hover:border-emerald-500/30 transition-colors"
-                      >
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-0.5 text-amber-400">
-                              {[1, 2, 3, 4, 5].map((s) => (
-                                <Star
-                                  key={s}
-                                  className={`w-3.5 h-3.5 ${s <= fb.rating ? 'fill-amber-400 text-amber-400' : 'text-gray-300'}`}
-                                />
-                              ))}
-                            </div>
-                            <span className="text-[10px] font-mono text-emerald-700 font-bold px-1.5 py-0.2 rounded-full bg-emerald-50 border border-emerald-200">
-                              {fb.source === 'detection_result' ? 'Scan Diagnostic' : 'Home Review'}
+                      <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                        {/* Donut Chart with total in center */}
+                        <div className="relative w-48 h-48 flex items-center justify-center flex-shrink-0">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <PieChart>
+                              <Pie
+                                data={distributionData}
+                                dataKey="value"
+                                nameKey="name"
+                                cx="50%"
+                                cy="50%"
+                                innerRadius={55}
+                                outerRadius={80}
+                                paddingAngle={historyList.length > 0 ? 3 : 0}
+                              >
+                                {distributionData.map((entry, index) => (
+                                  <Cell key={`cell-${index}`} fill={entry.color} />
+                                ))}
+                              </Pie>
+                              {historyList.length > 0 && (
+                                <Tooltip formatter={(value) => `${value} samples`} />
+                              )}
+                            </PieChart>
+                          </ResponsiveContainer>
+                          <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                            <span className="text-xl font-black text-gray-900 leading-tight">
+                              {totalPredictionsCount.toLocaleString()}
                             </span>
+                            <span className="text-[11px] font-bold text-gray-400">Total</span>
                           </div>
-
-                          <p className="text-xs text-gray-700 leading-relaxed italic line-clamp-3">
-                            "{fb.comment}"
-                          </p>
                         </div>
 
-                        <div className="pt-2 border-t border-gray-200/60 flex items-center justify-between text-[11px] text-gray-500">
-                          <span className="font-bold text-gray-800 truncate">{fb.userName}</span>
-                          <span className="text-gray-400 font-mono text-[10px] shrink-0">{fb.createdAt?.split(' ')[0]}</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                )}
-
-              </div>
-            )}
-
-            {/* VIEW 2: USERS DIRECTORY (Full MongoDB Atlas Management) */}
-            {activeMenu === 'users' && (
-              <div className="space-y-6 animate-fadeIn">
-                <div className="bg-white rounded-2xl p-6 shadow-xs border border-gray-200/70 space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 pb-4">
-                    <div>
-                      <h2 className="text-lg font-black text-gray-900 flex items-center gap-2">
-                        <Users className="w-5 h-5 text-emerald-600" />
-                        <span>Registered Users Directory</span>
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
-                          {usersList.length} total
-                        </span>
-                      </h2>
-                      <p className="text-xs text-gray-500">
-                        Live accounts synchronized directly with MongoDB Atlas cluster.
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <div className="relative">
-                        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                        <input
-                          type="text"
-                          placeholder="Search users..."
-                          value={userSearchTerm}
-                          onChange={(e) => setUserSearchTerm(e.target.value)}
-                          className="pl-9 pr-4 py-2 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:bg-white outline-none w-56"
-                        />
-                      </div>
-                      <button
-                        onClick={loadUsers}
-                        disabled={usersLoading}
-                        className="px-3 py-2 bg-[#0d381e] hover:bg-[#072412] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        <RefreshCw className={`w-3.5 h-3.5 ${usersLoading ? 'animate-spin' : ''}`} />
-                        <span>Refresh</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead>
-                        <tr className="border-b border-gray-100 text-gray-500 uppercase font-bold">
-                          <th className="py-3 px-3">User</th>
-                          <th className="py-3 px-3">Email Address</th>
-                          <th className="py-3 px-3">Farm &amp; Acreage</th>
-                          <th className="py-3 px-3">Region</th>
-                          <th className="py-3 px-3">Role</th>
-                          <th className="py-3 px-3">Registered Date</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-50">
-                        {filteredUsers.map((u, i) => (
-                          <tr key={u.id || i} className="hover:bg-gray-50/80 transition-colors">
-                            <td className="py-3 px-3 font-bold text-gray-900 flex items-center gap-2.5">
-                              <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center">
-                                {u.fullName?.charAt(0) || 'U'}
-                              </div>
-                              <span>{u.fullName || 'Grower'}</span>
-                            </td>
-                            <td className="py-3 px-3 text-gray-600 font-mono">{u.email}</td>
-                            <td className="py-3 px-3">
-                              <div className="font-semibold text-gray-800">{u.farmName || 'Grower Farm'}</div>
-                              <div className="text-[11px] text-gray-400">{u.acreage || '1 Acre'}</div>
-                            </td>
-                            <td className="py-3 px-3 text-gray-600">{u.region || 'Cultivation Zone'}</td>
-                            <td className="py-3 px-3">
-                              <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[11px]">
-                                {u.role || 'Grower'}
-                              </span>
-                            </td>
-                            <td className="py-3 px-3 text-gray-500 font-mono">{u.createdAt || 'Recent'}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* VIEW 3: DETECTION HISTORY */}
-            {activeMenu === 'history' && (
-              <div className="space-y-6 animate-fadeIn">
-                <div className="bg-white rounded-2xl p-6 shadow-xs border border-gray-200/70 space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 pb-4">
-                    <div>
-                      <h2 className="text-lg font-black text-gray-900 flex items-center gap-2">
-                        <History className="w-5 h-5 text-emerald-600" />
-                        <span>All Diagnostic Scans</span>
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold">
-                          {historyList.length} total
-                        </span>
-                      </h2>
-                    </div>
-
-                    <div className="relative">
-                      <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                      <input
-                        type="text"
-                        placeholder="Search pathology or scan ID..."
-                        value={historySearchTerm}
-                        onChange={(e) => setHistorySearchTerm(e.target.value)}
-                        className="pl-9 pr-4 py-2 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:bg-white outline-none w-64"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead>
-                        <tr className="border-b border-gray-100 text-gray-500 uppercase font-bold">
-                          <th className="py-3 px-3">Scan ID</th>
-                          <th className="py-3 px-3">Thumbnail</th>
-                          <th className="py-3 px-3">Disease Pathology</th>
-                          <th className="py-3 px-3">Accuracy</th>
-                          <th className="py-3 px-3">Severity</th>
-                          <th className="py-3 px-3">Logged Date</th>
-                          <th className="py-3 px-3 text-right">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-50">
-                        {filteredHistory.length === 0 ? (
-                          <tr>
-                            <td colSpan="7" className="py-8 text-center text-gray-400 font-medium">
-                              No detection records found in database.
-                            </td>
-                          </tr>
-                        ) : filteredHistory.map((s, i) => (
-                          <tr key={s.id || i} className="hover:bg-gray-50 transition-colors">
-                            <td className="py-3 px-3 font-mono font-bold text-emerald-800">{s.id}</td>
-                            <td className="py-3 px-3">
-                              <img src={s.image} alt={s.diseaseName} className="w-12 h-10 object-cover rounded-lg border border-gray-200" />
-                            </td>
-                            <td className="py-3 px-3 font-bold text-gray-900">{s.diseaseName}</td>
-                            <td className="py-3 px-3">
-                              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
-                                {s.confidence}%
-                              </span>
-                            </td>
-                            <td className="py-3 px-3 font-semibold text-gray-700">{s.severity}</td>
-                            <td className="py-3 px-3 text-gray-500 font-mono">{s.date}</td>
-                            <td className="py-3 px-3 text-right">
-                              <div className="inline-flex items-center gap-1.5">
-                                <button
-                                  onClick={() => setViewDetailModal(s)}
-                                  className="p-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
-                                >
-                                  <Eye className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  onClick={(e) => handleDeleteScan(s.id, e)}
-                                  className="p-1.5 rounded-lg bg-red-500 text-white hover:bg-red-600"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* VIEW 4: MODEL INFORMATION */}
-            {activeMenu === 'model' && (
-              <div className="space-y-6 animate-fadeIn">
-                <div className="bg-white rounded-2xl p-6 shadow-xs border border-gray-200/70 space-y-4">
-                  <div className="flex items-center gap-2 border-b border-gray-100 pb-3">
-                    <Cpu className="w-5 h-5 text-emerald-600" />
-                    <h2 className="text-lg font-black text-gray-900">Neural Network Model Architecture</h2>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="p-4 bg-emerald-50/60 rounded-xl border border-emerald-200">
-                      <div className="text-xs text-gray-600 font-bold">Architecture</div>
-                      <div className="text-base font-black text-emerald-900 mt-1">Custom Deep CNN</div>
-                      <div className="text-[11px] text-gray-500 mt-0.5">8 Conv2D + BatchNorm + Dropout</div>
-                    </div>
-                    <div className="p-4 bg-blue-50/60 rounded-xl border border-blue-200">
-                      <div className="text-xs text-gray-600 font-bold">Input Resolution</div>
-                      <div className="text-base font-black text-blue-900 mt-1">128 &times; 128 &times; 3 RGB</div>
-                      <div className="text-[11px] text-gray-500 mt-0.5">Foliar Normalization 1./255</div>
-                    </div>
-                    <div className="p-4 bg-amber-50/60 rounded-xl border border-amber-200">
-                      <div className="text-xs text-gray-600 font-bold">Model File &amp; Classes</div>
-                      <div className="text-base font-black text-amber-900 mt-1">onion_disease_model.keras</div>
-                      <div className="text-[11px] text-gray-500 mt-0.5">4 Trained Onion Pathologies</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* VIEW 5: SETTINGS */}
-            {activeMenu === 'settings' && (
-              <div className="space-y-6 animate-fadeIn">
-                <div className="bg-white rounded-2xl p-6 shadow-xs border border-gray-200/70 space-y-4">
-                  <div className="flex items-center gap-2 border-b border-gray-100 pb-3">
-                    <Settings className="w-5 h-5 text-emerald-600" />
-                    <h2 className="text-lg font-black text-gray-900">Administrator Credentials &amp; Security</h2>
-                  </div>
-                  <div className="p-4 rounded-xl bg-gray-50 border border-gray-200 space-y-2 text-xs">
-                    <div className="font-bold text-gray-800">Active Administrator Credentials File:</div>
-                    <code className="block bg-gray-900 text-emerald-400 p-3 rounded-lg font-mono">
-                      backend/admin.txt &bull; administrator gmail = admin@gmail.com
-                    </code>
-                    <p className="text-gray-500">
-                      You can edit the password or email in <code className="text-gray-800 font-bold">backend/admin.txt</code> directly at any time.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* VIEW: AGRONOMY SUPPORT & HELP */}
-            {activeMenu === 'help' && (
-              <div className="space-y-6 animate-fadeIn">
-                {/* Header Card */}
-                <div className="bg-white rounded-2xl p-6 shadow-xs border border-gray-200/70">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 pb-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold">
-                        <HelpCircle className="w-6 h-6 stroke-[2.2]" />
-                      </div>
-                      <div>
-                        <h2 className="text-xl font-black text-gray-900">
-                          Agronomy Support &amp; Engineering Help Desk
-                        </h2>
-                        <p className="text-xs text-gray-500">
-                          Incoming pathology queries and support requests submitted via the About &amp; Contact portal.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={loadSupportRequests}
-                        disabled={supportLoading}
-                        className="px-3.5 py-2 rounded-xl border border-gray-200 hover:bg-gray-50 text-xs font-bold text-gray-700 flex items-center gap-1.5 transition-colors cursor-pointer"
-                        title="Refresh inquiries"
-                      >
-                        <RefreshCw className={`w-3.5 h-3.5 ${supportLoading ? 'animate-spin' : ''}`} />
-                        <span>Refresh</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Summary Metric Counters */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4">
-                    <div className="p-4 rounded-xl bg-gray-50 border border-gray-200/80">
-                      <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">Total Inquiries</div>
-                      <div className="text-2xl font-black text-gray-900 mt-1">{supportRequests.length}</div>
-                      <div className="text-[11px] text-gray-400 mt-0.5">All received agronomy submissions</div>
-                    </div>
-
-                    <div className="p-4 rounded-xl bg-amber-50 border border-amber-200">
-                      <div className="text-xs font-bold text-amber-700 uppercase tracking-wider flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5" /> Pending Response
-                      </div>
-                      <div className="text-2xl font-black text-amber-900 mt-1">
-                        {supportRequests.filter(r => r.status === 'pending').length}
-                      </div>
-                      <div className="text-[11px] text-amber-700/80 mt-0.5">Awaiting agronomist review</div>
-                    </div>
-
-                    <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200">
-                      <div className="text-xs font-bold text-emerald-700 uppercase tracking-wider flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Resolved
-                      </div>
-                      <div className="text-2xl font-black text-emerald-900 mt-1">
-                        {supportRequests.filter(r => r.status === 'resolved').length}
-                      </div>
-                      <div className="text-[11px] text-emerald-700/80 mt-0.5">Successfully addressed</div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Filter & Search Bar */}
-                <div className="bg-white rounded-2xl p-4 shadow-xs border border-gray-200/70 flex flex-col sm:flex-row items-center justify-between gap-4">
-                  {/* Status Filter Tabs */}
-                  <div className="flex items-center gap-1.5 p-1 rounded-xl bg-gray-100 text-xs font-bold w-full sm:w-auto">
-                    {[
-                      { key: 'all', label: 'All Requests', count: supportRequests.length },
-                      { key: 'pending', label: 'Pending', count: supportRequests.filter(r => r.status === 'pending').length },
-                      { key: 'resolved', label: 'Resolved', count: supportRequests.filter(r => r.status === 'resolved').length },
-                    ].map(tab => (
-                      <button
-                        key={tab.key}
-                        onClick={() => setSupportFilter(tab.key)}
-                        className={`flex-1 sm:flex-initial px-3.5 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${supportFilter === tab.key
-                          ? 'bg-white text-gray-900 shadow-xs'
-                          : 'text-gray-500 hover:text-gray-900'
-                          }`}
-                      >
-                        <span>{tab.label}</span>
-                        <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${supportFilter === tab.key ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-200 text-gray-600'}`}>
-                          {tab.count}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Search Input */}
-                  <div className="relative w-full sm:w-72">
-                    <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                    <input
-                      type="text"
-                      placeholder="Search requester, email, or query..."
-                      value={supportSearchTerm}
-                      onChange={(e) => setSupportSearchTerm(e.target.value)}
-                      className="w-full pl-9 pr-4 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:border-emerald-500"
-                    />
-                  </div>
-                </div>
-
-                {/* Inquiries Cards List */}
-                <div className="space-y-4">
-                  {(() => {
-                    const filtered = supportRequests
-                      .filter(r => {
-                        if (supportFilter === 'pending') return r.status === 'pending';
-                        if (supportFilter === 'resolved') return r.status === 'resolved';
-                        return true;
-                      })
-                      .filter(r => {
-                        if (!supportSearchTerm) return true;
-                        const term = supportSearchTerm.toLowerCase();
-                        return (
-                          (r.fullName && r.fullName.toLowerCase().includes(term)) ||
-                          (r.email && r.email.toLowerCase().includes(term)) ||
-                          (r.phone && r.phone.toLowerCase().includes(term)) ||
-                          (r.farmAcreage && r.farmAcreage.toLowerCase().includes(term)) ||
-                          (r.message && r.message.toLowerCase().includes(term))
-                        );
-                      });
-
-                    if (filtered.length === 0) {
-                      return (
-                        <div className="bg-white rounded-2xl p-12 text-center border border-gray-200/70 space-y-3">
-                          <div className="w-14 h-14 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
-                            <CheckCircle2 className="w-7 h-7" />
-                          </div>
-                          <h3 className="text-base font-bold text-gray-800">No Support Requests Found</h3>
-                          <p className="text-xs text-gray-500 max-w-sm mx-auto">
-                            {supportSearchTerm
-                              ? 'No inquiries match your current search query. Try clearing the search filter.'
-                              : 'There are currently no inquiries in this category.'}
-                          </p>
-                        </div>
-                      );
-                    }
-
-                    return filtered.map((req) => {
-                      const isPending = req.status === 'pending';
-                      return (
-                        <div
-                          key={req.id}
-                          className={`bg-white rounded-2xl p-6 shadow-xs border transition-all ${isPending ? 'border-amber-300/80 bg-gradient-to-r from-amber-50/20 to-white' : 'border-gray-200'
-                            }`}
-                        >
-                          <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 pb-4 border-b border-gray-100">
-                            {/* Left: Requester Info */}
-                            <div className="flex items-start gap-3.5">
-                              <div className={`w-11 h-11 rounded-2xl flex items-center justify-center text-sm font-bold flex-shrink-0 ${isPending
-                                ? 'bg-amber-100 text-amber-800 border border-amber-200'
-                                : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                                }`}>
-                                {(req.fullName || 'G').charAt(0).toUpperCase()}
-                              </div>
-                              <div>
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <h3 className="text-base font-black text-gray-900">{req.fullName}</h3>
+                        {/* Legend List on Right */}
+                        <div className="space-y-2.5 text-xs font-medium w-full sm:w-auto">
+                          {historyList.length === 0 ? (
+                            <div className="text-xs text-gray-400 py-2">
+                              0 detections recorded yet.
+                            </div>
+                          ) : (
+                            distributionData.map((item, idx) => (
+                              <div key={idx} className="flex items-center justify-between sm:justify-start gap-3">
+                                <div className="flex items-center gap-2">
                                   <span
-                                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 ${isPending
-                                      ? 'bg-amber-100 text-amber-800 border border-amber-300'
-                                      : 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                                      }`}
-                                  >
-                                    {isPending ? (
-                                      <>
-                                        <Clock className="w-3 h-3" />
-                                        <span>Pending Review</span>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <CheckCircle2 className="w-3 h-3" />
-                                        <span>Resolved</span>
-                                      </>
-                                    )}
-                                  </span>
+                                    className="w-3 h-3 rounded-full flex-shrink-0"
+                                    style={{ backgroundColor: item.color }}
+                                  />
+                                  <span className="text-gray-700">{item.name}</span>
                                 </div>
-
-                                <div className="flex items-center gap-4 text-xs text-gray-500 mt-1 flex-wrap">
-                                  <a
-                                    href={`mailto:${req.email}`}
-                                    className="flex items-center gap-1 text-emerald-700 hover:underline font-semibold"
-                                  >
-                                    <Mail className="w-3.5 h-3.5" />
-                                    <span>{req.email}</span>
-                                  </a>
-                                  {req.phone && (
-                                    <a
-                                      href={`tel:${req.phone}`}
-                                      className="flex items-center gap-1 text-gray-700 hover:underline"
-                                    >
-                                      <PhoneCall className="w-3.5 h-3.5 text-gray-400" />
-                                      <span>{req.phone}</span>
-                                    </a>
-                                  )}
-                                  {req.farmAcreage && (
-                                    <span className="flex items-center gap-1 text-gray-600">
-                                      <Leaf className="w-3.5 h-3.5 text-emerald-600" />
-                                      <span>{req.farmAcreage}</span>
-                                    </span>
-                                  )}
-                                  <span className="text-gray-400 text-[11px]">
-                                    Submitted {req.createdAt}
-                                  </span>
-                                </div>
+                                <span className="font-bold text-gray-900">{item.percentage}%</span>
                               </div>
-                            </div>
-
-                            {/* Right: Action Buttons */}
-                            <div className="flex items-center gap-2 self-end md:self-auto flex-wrap">
-                              <a
-                                href={`mailto:${req.email}?subject=Re: AgriAI Agronomy Support Inquiry`}
-                                className="px-3 py-1.5 rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50 text-xs font-bold flex items-center gap-1.5 transition-colors"
-                              >
-                                <Mail className="w-3.5 h-3.5 text-emerald-600" />
-                                <span>Reply Email</span>
-                              </a>
-
-                              <button
-                                onClick={() => handleToggleSupportStatus(req.id, req.status)}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${isPending
-                                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
-                                  : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
-                                  }`}
-                              >
-                                {isPending ? (
-                                  <>
-                                    <Check className="w-3.5 h-3.5" />
-                                    <span>Mark Resolved</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Clock className="w-3.5 h-3.5 text-amber-600" />
-                                    <span>Reopen</span>
-                                  </>
-                                )}
-                              </button>
-
-                              <button
-                                onClick={() => handleDeleteSupport(req.id)}
-                                className="p-1.5 rounded-xl hover:bg-red-50 text-gray-400 hover:text-red-600 transition-colors cursor-pointer"
-                                title="Delete inquiry"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </div>
-
-                          {/* Message Query Content */}
-                          <div className="mt-4 pt-1">
-                            <div className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">
-                              Field Query / Description
-                            </div>
-                            <div className="p-4 rounded-xl bg-gray-50/80 border border-gray-200 text-xs text-gray-800 leading-relaxed whitespace-pre-wrap font-sans">
-                              {req.message}
-                            </div>
-                          </div>
+                            ))
+                          )}
                         </div>
-                      );
-                    });
-                  })()}
-                </div>
-              </div>
-            )}
-
-            {/* VIEW: GROWER REVIEWS & FEEDBACK */}
-            {activeMenu === 'feedback' && (
-              <div className="space-y-6 animate-fadeIn">
-                <div className="bg-white rounded-2xl p-6 shadow-xs border border-gray-200/70">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 pb-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold">
-                        <MessageSquare className="w-6 h-6 stroke-[2.2]" />
-                      </div>
-                      <div>
-                        <h2 className="text-xl font-black text-gray-900">
-                          Grower Feedback &amp; Diagnostic Reviews
-                        </h2>
-                        <p className="text-xs text-gray-500">
-                          Field reviews submitted by farmers from the Home page and post-detection results.
-                        </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    {/* Right: Detection Trends (7 Cols) */}
+                    <div className="lg:col-span-7 bg-white rounded-2xl p-6 shadow-xs border border-gray-200/70">
+                      <div className="flex items-center justify-between mb-4">
+                        <div className="flex items-center gap-2">
+                          <BarChart2 className="w-5 h-5 text-emerald-600" />
+                          <div>
+                            <h3 className="text-base font-extrabold text-gray-900 leading-tight">Detection Trends</h3>
+                            <span className="text-[11px] text-gray-400 font-medium">Real-time scan pathology volume</span>
+                          </div>
+                        </div>
+                        <select
+                          value={timeRange}
+                          onChange={(e) => setTimeRange(e.target.value)}
+                          className="text-xs font-bold text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1.5 outline-none cursor-pointer hover:border-emerald-500 transition-colors"
+                        >
+                          <option value="7d">Last 7 Days</option>
+                          <option value="30d">Last 30 Days</option>
+                          <option value="all">All Time</option>
+                        </select>
+                      </div>
+
+                      <div className="h-56">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <LineChart data={trendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                            <XAxis
+                              dataKey="day"
+                              tick={{ fontSize: 11, fill: '#666' }}
+                              minTickGap={12}
+                            />
+                            <YAxis
+                              tick={{ fontSize: 11, fill: '#666' }}
+                              allowDecimals={false}
+                              domain={[0, (dataMax) => Math.max(dataMax || 0, 4)]}
+                              tickFormatter={(v) => (v >= 1000 ? `${v / 1000}k` : v)}
+                            />
+                            <Tooltip
+                              contentStyle={{
+                                backgroundColor: '#ffffff',
+                                borderRadius: '12px',
+                                border: '1px solid #e5e7eb',
+                                boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
+                                fontSize: '12px',
+                                fontWeight: '600'
+                              }}
+                              labelFormatter={(label, payload) => {
+                                if (payload && payload[0] && payload[0].payload && payload[0].payload.fullDate) {
+                                  return `${label} (${payload[0].payload.fullDate})`;
+                                }
+                                return label;
+                              }}
+                            />
+                            <Legend verticalAlign="top" align="right" height={30} iconType="circle" />
+                            <Line
+                              type="monotone"
+                              dataKey="total"
+                              name="Total"
+                              stroke="#0f766e"
+                              strokeWidth={2.5}
+                              dot={{ r: 3.5, fill: '#0f766e' }}
+                              activeDot={{ r: 6 }}
+                            />
+                            <Line
+                              type="monotone"
+                              dataKey="diseased"
+                              name="Diseased"
+                              stroke="#f97316"
+                              strokeWidth={2.5}
+                              dot={{ r: 3.5, fill: '#f97316' }}
+                              activeDot={{ r: 6 }}
+                            />
+                            <Line
+                              type="monotone"
+                              dataKey="healthy"
+                              name="Healthy"
+                              stroke="#22c55e"
+                              strokeWidth={2.5}
+                              dot={{ r: 3.5, fill: '#22c55e' }}
+                              activeDot={{ r: 6 }}
+                            />
+                          </LineChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+
+                  </div>
+
+                  {/* BOTTOM SECTION: RECENT DETECTIONS TABLE (Matching Mockup) */}
+                  <div className="bg-white rounded-2xl p-6 shadow-xs border border-gray-200/70 space-y-4">
+                    <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+                      <div className="flex items-center gap-2">
+                        <History className="w-5 h-5 text-emerald-600" />
+                        <h3 className="text-base font-extrabold text-gray-900">Recent Detections</h3>
+                      </div>
                       <button
-                        onClick={loadFeedbacks}
-                        disabled={feedbacksLoading}
-                        className="px-3.5 py-2 rounded-xl border border-gray-200 hover:bg-gray-50 text-xs font-bold text-gray-700 flex items-center gap-1.5 transition-colors cursor-pointer"
-                        title="Refresh Reviews"
+                        onClick={() => setActiveMenu('history')}
+                        className="text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1 cursor-pointer"
                       >
-                        <RefreshCw className={`w-3.5 h-3.5 ${feedbacksLoading ? 'animate-spin' : ''}`} />
-                        <span>Refresh</span>
+                        <span>View All</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                  </div>
 
-                  {/* Rating Summary Metrics */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4">
-                    <div className="p-4 rounded-xl bg-gray-50 border border-gray-200/80">
-                      <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">Average Rating</div>
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="text-2xl font-black text-gray-900">{feedbackStats.averageRating.toFixed(1)}</span>
-                        <div className="flex items-center gap-0.5 text-amber-400">
-                          {[1, 2, 3, 4, 5].map(s => (
-                            <Star
-                              key={s}
-                              className={`w-4 h-4 ${s <= Math.round(feedbackStats.averageRating) ? 'fill-amber-400 text-amber-400' : 'text-gray-300'}`}
-                            />
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-gray-100 text-gray-500 font-bold uppercase tracking-wider">
+                            <th className="py-3 px-3">#</th>
+                            <th className="py-3 px-3">Image</th>
+                            <th className="py-3 px-3">Disease</th>
+                            <th className="py-3 px-3">Confidence</th>
+                            <th className="py-3 px-3">Date &amp; Time</th>
+                            <th className="py-3 px-3 text-right">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-50">
+                          {recentDetections.length === 0 ? (
+                            <tr>
+                              <td colSpan="6" className="py-8 text-center text-gray-400 font-medium">
+                                No detections recorded yet. Upload a leaf photo on the Detect page to begin scanning.
+                              </td>
+                            </tr>
+                          ) : recentDetections.map((row, index) => (
+                            <tr key={row.id || index} className="hover:bg-gray-50/80 transition-colors">
+                              <td className="py-3 px-3 font-bold text-gray-600">{index + 1}</td>
+                              <td className="py-3 px-3">
+                                <img
+                                  src={row.image}
+                                  alt={row.diseaseName}
+                                  className="w-12 h-10 object-cover rounded-lg border border-gray-200 shadow-xs"
+                                  onError={(e) => {
+                                    e.target.onerror = null;
+                                    e.target.src = '/images/hero-onion.jpg';
+                                  }}
+                                />
+                              </td>
+                              <td className="py-3 px-3 font-bold text-gray-900">{row.diseaseName}</td>
+                              <td className="py-3 px-3">
+                                <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-extrabold text-[11px] border border-emerald-200">
+                                  {typeof row.confidence === 'number' ? `${row.confidence}%` : row.confidence}
+                                </span>
+                              </td>
+                              <td className="py-3 px-3 text-gray-500 font-medium">{row.date}</td>
+                              <td className="py-3 px-3 text-right">
+                                <div className="inline-flex items-center gap-2">
+                                  <button
+                                    onClick={() => setViewDetailModal(row)}
+                                    className="w-7 h-7 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center transition-colors shadow-xs"
+                                    title="View Details"
+                                  >
+                                    <Eye className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    onClick={(e) => handleDownloadScan(row, e)}
+                                    className="w-7 h-7 rounded-lg bg-sky-600 hover:bg-sky-700 text-white flex items-center justify-center transition-colors shadow-xs"
+                                    title="Download Image"
+                                  >
+                                    <Download className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    onClick={(e) => handleDeleteScan(row.id, e)}
+                                    className="w-7 h-7 rounded-lg bg-red-500 hover:bg-red-600 text-white flex items-center justify-center transition-colors shadow-xs"
+                                    title="Delete Record"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
                           ))}
-                        </div>
-                      </div>
-                      <div className="text-[11px] text-gray-400 mt-0.5">Overall grower satisfaction score</div>
-                    </div>
-
-                    <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200">
-                      <div className="text-xs font-bold text-emerald-700 uppercase tracking-wider">Total Reviews</div>
-                      <div className="text-2xl font-black text-emerald-900 mt-1">{feedbacksList.length}</div>
-                      <div className="text-[11px] text-emerald-700/80 mt-0.5">Verified platform testimonials</div>
-                    </div>
-
-                    <div className="p-4 rounded-xl bg-blue-50 border border-blue-200">
-                      <div className="text-xs font-bold text-blue-700 uppercase tracking-wider">5-Star Ratings</div>
-                      <div className="text-2xl font-black text-blue-900 mt-1">
-                        {feedbacksList.filter(f => f.rating === 5).length}
-                      </div>
-                      <div className="text-[11px] text-blue-700/80 mt-0.5">Top-tier diagnostic approvals</div>
+                        </tbody>
+                      </table>
                     </div>
                   </div>
-                </div>
 
-                {/* Reviews List */}
-                <div className="space-y-4">
-                  {feedbacksList.length === 0 ? (
-                    <div className="bg-white rounded-2xl p-12 text-center border border-gray-200/70 space-y-3">
-                      <MessageSquare className="w-12 h-12 text-gray-400 mx-auto" />
-                      <h3 className="text-base font-bold text-gray-800">No Reviews Recorded Yet</h3>
-                      <p className="text-xs text-gray-500 max-w-sm mx-auto">
-                        User reviews submitted on the Home page or after foliar scans will appear here.
-                      </p>
-                    </div>
-                  ) : (
-                    feedbacksList.map(fb => (
-                      <div
-                        key={fb.id}
-                        className="bg-white rounded-2xl p-6 shadow-xs border border-gray-200/80 hover:border-emerald-500/40 transition-colors"
-                      >
-                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-3 border-b border-gray-100">
-                          <div className="flex items-start gap-3.5">
-                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-green-700 text-white font-bold text-sm flex items-center justify-center shrink-0">
-                              {(fb.userName || 'G').charAt(0).toUpperCase()}
-                            </div>
-                            <div>
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <h3 className="text-base font-black text-gray-900">{fb.userName}</h3>
+                  {/* OVERVIEW SECTION: RECENT GROWER REVIEWS & FEEDBACK (shown once users submit reviews) */}
+                  {feedbacksList.length > 0 && (
+                    <div className="bg-white rounded-2xl p-6 shadow-xs border border-gray-200/70 space-y-4">
+                      <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+                        <div className="flex items-center gap-2">
+                          <MessageSquare className="w-5 h-5 text-amber-500" />
+                          <h3 className="text-base font-extrabold text-gray-900">Recent Grower Reviews &amp; Feedback</h3>
+                          <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold">
+                            {feedbacksList.length} Total
+                          </span>
+                        </div>
+                        <button
+                          onClick={() => setActiveMenu('feedback')}
+                          className="text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1 cursor-pointer"
+                        >
+                          <span>Manage All Reviews</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        {feedbacksList.slice(0, 3).map((fb) => (
+                          <div
+                            key={fb.id}
+                            className="p-4 rounded-xl bg-gray-50/80 border border-gray-200/70 flex flex-col justify-between space-y-3 hover:border-emerald-500/30 transition-colors"
+                          >
+                            <div className="space-y-2">
+                              <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-0.5 text-amber-400">
-                                  {[1, 2, 3, 4, 5].map(s => (
+                                  {[1, 2, 3, 4, 5].map((s) => (
                                     <Star
                                       key={s}
                                       className={`w-3.5 h-3.5 ${s <= fb.rating ? 'fill-amber-400 text-amber-400' : 'text-gray-300'}`}
                                     />
                                   ))}
                                 </div>
-                                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
+                                <span className="text-[10px] font-mono text-emerald-700 font-bold px-1.5 py-0.2 rounded-full bg-emerald-50 border border-emerald-200">
                                   {fb.source === 'detection_result' ? 'Scan Diagnostic' : 'Home Review'}
                                 </span>
                               </div>
-                              <div className="text-xs text-gray-500 mt-0.5 flex items-center gap-3">
-                                <span>{fb.roleOrFarm || 'Verified Grower'}</span>
-                                {fb.userEmail && <span>&bull; {fb.userEmail}</span>}
-                                <span className="text-gray-400 text-[11px]">&bull; {fb.createdAt}</span>
+
+                              <p className="text-xs text-gray-700 leading-relaxed italic line-clamp-3">
+                                "{fb.comment}"
+                              </p>
+                            </div>
+
+                            <div className="pt-2 border-t border-gray-200/60 flex items-center justify-between text-[11px] text-gray-500">
+                              <span className="font-bold text-gray-800 truncate">{fb.userName}</span>
+                              <span className="text-gray-400 font-mono text-[10px] shrink-0">{fb.createdAt?.split(' ')[0]}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                </div>
+              )}
+
+              {/* VIEW 2: USERS DIRECTORY (Full MongoDB Atlas Management) */}
+              {activeMenu === 'users' && (
+                <div className="space-y-6 animate-fadeIn">
+                  <div className="bg-white rounded-2xl p-6 shadow-xs border border-gray-200/70 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 pb-4">
+                      <div>
+                        <h2 className="text-lg font-black text-gray-900 flex items-center gap-2">
+                          <Users className="w-5 h-5 text-emerald-600" />
+                          <span>Registered Users Directory</span>
+                          <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
+                            {usersList.length} total
+                          </span>
+                        </h2>
+                        <p className="text-xs text-gray-500">
+                          Live accounts synchronized directly with MongoDB Atlas cluster.
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        <div className="relative">
+                          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                          <input
+                            type="text"
+                            placeholder="Search users..."
+                            value={userSearchTerm}
+                            onChange={(e) => setUserSearchTerm(e.target.value)}
+                            className="pl-9 pr-4 py-2 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:bg-white outline-none w-56"
+                          />
+                        </div>
+                        <button
+                          onClick={loadUsers}
+                          disabled={usersLoading}
+                          className="px-3 py-2 bg-[#0d381e] hover:bg-[#072412] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 ${usersLoading ? 'animate-spin' : ''}`} />
+                          <span>Refresh</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-gray-100 text-gray-500 uppercase font-bold">
+                            <th className="py-3 px-3">User</th>
+                            <th className="py-3 px-3">Email Address</th>
+                            <th className="py-3 px-3">Farm &amp; Acreage</th>
+                            <th className="py-3 px-3">Region</th>
+                            <th className="py-3 px-3">Role</th>
+                            <th className="py-3 px-3">Registered Date</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-50">
+                          {filteredUsers.map((u, i) => (
+                            <tr key={u.id || i} className="hover:bg-gray-50/80 transition-colors">
+                              <td className="py-3 px-3 font-bold text-gray-900 flex items-center gap-2.5">
+                                <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center">
+                                  {u.fullName?.charAt(0) || 'U'}
+                                </div>
+                                <span>{u.fullName || 'Grower'}</span>
+                              </td>
+                              <td className="py-3 px-3 text-gray-600 font-mono">{u.email}</td>
+                              <td className="py-3 px-3">
+                                <div className="font-semibold text-gray-800">{u.farmName || 'Grower Farm'}</div>
+                                <div className="text-[11px] text-gray-400">{u.acreage || '1 Acre'}</div>
+                              </td>
+                              <td className="py-3 px-3 text-gray-600">{u.region || 'Cultivation Zone'}</td>
+                              <td className="py-3 px-3">
+                                <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[11px]">
+                                  {u.role || 'Grower'}
+                                </span>
+                              </td>
+                              <td className="py-3 px-3 text-gray-500 font-mono">{u.createdAt || 'Recent'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* VIEW 3: DETECTION HISTORY */}
+              {activeMenu === 'history' && (
+                <div className="space-y-6 animate-fadeIn">
+                  <div className="bg-white rounded-2xl p-6 shadow-xs border border-gray-200/70 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 pb-4">
+                      <div>
+                        <h2 className="text-lg font-black text-gray-900 flex items-center gap-2">
+                          <History className="w-5 h-5 text-emerald-600" />
+                          <span>All Diagnostic Scans</span>
+                          <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold">
+                            {historyList.length} total
+                          </span>
+                        </h2>
+                      </div>
+
+                      <div className="relative">
+                        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                        <input
+                          type="text"
+                          placeholder="Search pathology or scan ID..."
+                          value={historySearchTerm}
+                          onChange={(e) => setHistorySearchTerm(e.target.value)}
+                          className="pl-9 pr-4 py-2 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:bg-white outline-none w-64"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-gray-100 text-gray-500 uppercase font-bold">
+                            <th className="py-3 px-3">Scan ID</th>
+                            <th className="py-3 px-3">Thumbnail</th>
+                            <th className="py-3 px-3">Disease Pathology</th>
+                            <th className="py-3 px-3">Accuracy</th>
+                            <th className="py-3 px-3">Severity</th>
+                            <th className="py-3 px-3">Logged Date</th>
+                            <th className="py-3 px-3 text-right">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-50">
+                          {filteredHistory.length === 0 ? (
+                            <tr>
+                              <td colSpan="7" className="py-8 text-center text-gray-400 font-medium">
+                                No detection records found in database.
+                              </td>
+                            </tr>
+                          ) : filteredHistory.map((s, i) => (
+                            <tr key={s.id || i} className="hover:bg-gray-50 transition-colors">
+                              <td className="py-3 px-3 font-mono font-bold text-emerald-800">{s.id}</td>
+                              <td className="py-3 px-3">
+                                <img src={s.image} alt={s.diseaseName} className="w-12 h-10 object-cover rounded-lg border border-gray-200" />
+                              </td>
+                              <td className="py-3 px-3 font-bold text-gray-900">{s.diseaseName}</td>
+                              <td className="py-3 px-3">
+                                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
+                                  {s.confidence}%
+                                </span>
+                              </td>
+                              <td className="py-3 px-3 font-semibold text-gray-700">{s.severity}</td>
+                              <td className="py-3 px-3 text-gray-500 font-mono">{s.date}</td>
+                              <td className="py-3 px-3 text-right">
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    onClick={() => setViewDetailModal(s)}
+                                    className="p-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
+                                  >
+                                    <Eye className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    onClick={(e) => handleDeleteScan(s.id, e)}
+                                    className="p-1.5 rounded-lg bg-red-500 text-white hover:bg-red-600"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* VIEW 4: MODEL INFORMATION */}
+              {activeMenu === 'model' && (
+                <div className="space-y-6 animate-fadeIn">
+                  <div className="bg-white rounded-2xl p-6 shadow-xs border border-gray-200/70 space-y-4">
+                    <div className="flex items-center gap-2 border-b border-gray-100 pb-3">
+                      <Cpu className="w-5 h-5 text-emerald-600" />
+                      <h2 className="text-lg font-black text-gray-900">Neural Network Model Architecture</h2>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="p-4 bg-emerald-50/60 rounded-xl border border-emerald-200">
+                        <div className="text-xs text-gray-600 font-bold">Architecture</div>
+                        <div className="text-base font-black text-emerald-900 mt-1">MobileNetV2-CNN</div>
+                        <div className="text-[11px] text-gray-500 mt-0.5">Transfer-Learned 6-Class Pathology + ImageNet Gatekeeper</div>
+                      </div>
+                      <div className="p-4 bg-blue-50/60 rounded-xl border border-blue-200">
+                        <div className="text-xs text-gray-600 font-bold">Input Resolution</div>
+                        <div className="text-base font-black text-blue-900 mt-1">224 &times; 224 &times; 3 RGB</div>
+                        <div className="text-[11px] text-gray-500 mt-0.5">Foliar Normalization 1./255 + OpenCV Clarity Check</div>
+                      </div>
+                      <div className="p-4 bg-amber-50/60 rounded-xl border border-amber-200">
+                        <div className="text-xs text-gray-600 font-bold">Model File &amp; Classes</div>
+                        <div className="text-base font-black text-amber-900 mt-1">onion_disease_model.keras</div>
+                        <div className="text-[11px] text-gray-500 mt-0.5">6 Trained Onion Pathologies (91.41% Val Acc)</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* VIEW 5: SETTINGS */}
+              {activeMenu === 'settings' && (
+                <div className="space-y-6 animate-fadeIn">
+                  <div className="bg-white rounded-2xl p-6 shadow-xs border border-gray-200/70 space-y-4">
+                    <div className="flex items-center gap-2 border-b border-gray-100 pb-3">
+                      <Settings className="w-5 h-5 text-emerald-600" />
+                      <h2 className="text-lg font-black text-gray-900">Administrator Credentials &amp; Security</h2>
+                    </div>
+                    <div className="p-4 rounded-xl bg-gray-50 border border-gray-200 space-y-2 text-xs">
+                      <div className="font-bold text-gray-800">Active Administrator Credentials File:</div>
+                      <code className="block bg-gray-900 text-emerald-400 p-3 rounded-lg font-mono">
+                        backend/admin.txt &bull; active administrator = {user?.email || 'agriai456@gmail.com'}
+                      </code>
+                      <p className="text-gray-500">
+                        You can edit the password or email in <code className="text-gray-800 font-bold">backend/admin.txt</code> directly at any time.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* VIEW: AGRONOMY SUPPORT & HELP */}
+              {activeMenu === 'help' && (
+                <div className="space-y-6 animate-fadeIn">
+                  {/* Header Card */}
+                  <div className="bg-white rounded-2xl p-6 shadow-xs border border-gray-200/70">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 pb-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold">
+                          <HelpCircle className="w-6 h-6 stroke-[2.2]" />
+                        </div>
+                        <div>
+                          <h2 className="text-xl font-black text-gray-900">
+                            Agronomy Support &amp; Engineering Help Desk
+                          </h2>
+                          <p className="text-xs text-gray-500">
+                            Incoming pathology queries and support requests submitted via the About &amp; Contact portal.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={loadSupportRequests}
+                          disabled={supportLoading}
+                          className="px-3.5 py-2 rounded-xl border border-gray-200 hover:bg-gray-50 text-xs font-bold text-gray-700 flex items-center gap-1.5 transition-colors cursor-pointer"
+                          title="Refresh inquiries"
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 ${supportLoading ? 'animate-spin' : ''}`} />
+                          <span>Refresh</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Summary Metric Counters */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4">
+                      <div className="p-4 rounded-xl bg-gray-50 border border-gray-200/80">
+                        <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">Total Inquiries</div>
+                        <div className="text-2xl font-black text-gray-900 mt-1">{supportRequests.length}</div>
+                        <div className="text-[11px] text-gray-400 mt-0.5">All received agronomy submissions</div>
+                      </div>
+
+                      <div className="p-4 rounded-xl bg-amber-50 border border-amber-200">
+                        <div className="text-xs font-bold text-amber-700 uppercase tracking-wider flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5" /> Pending Response
+                        </div>
+                        <div className="text-2xl font-black text-amber-900 mt-1">
+                          {supportRequests.filter(r => r.status === 'pending').length}
+                        </div>
+                        <div className="text-[11px] text-amber-700/80 mt-0.5">Awaiting agronomist review</div>
+                      </div>
+
+                      <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200">
+                        <div className="text-xs font-bold text-emerald-700 uppercase tracking-wider flex items-center gap-1.5">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Resolved
+                        </div>
+                        <div className="text-2xl font-black text-emerald-900 mt-1">
+                          {supportRequests.filter(r => r.status === 'resolved').length}
+                        </div>
+                        <div className="text-[11px] text-emerald-700/80 mt-0.5">Successfully addressed</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Filter & Search Bar */}
+                  <div className="bg-white rounded-2xl p-4 shadow-xs border border-gray-200/70 flex flex-col sm:flex-row items-center justify-between gap-4">
+                    {/* Status Filter Tabs */}
+                    <div className="flex items-center gap-1.5 p-1 rounded-xl bg-gray-100 text-xs font-bold w-full sm:w-auto">
+                      {[
+                        { key: 'all', label: 'All Requests', count: supportRequests.length },
+                        { key: 'pending', label: 'Pending', count: supportRequests.filter(r => r.status === 'pending').length },
+                        { key: 'resolved', label: 'Resolved', count: supportRequests.filter(r => r.status === 'resolved').length },
+                      ].map(tab => (
+                        <button
+                          key={tab.key}
+                          onClick={() => setSupportFilter(tab.key)}
+                          className={`flex-1 sm:flex-initial px-3.5 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${supportFilter === tab.key
+                            ? 'bg-white text-gray-900 shadow-xs'
+                            : 'text-gray-500 hover:text-gray-900'
+                            }`}
+                        >
+                          <span>{tab.label}</span>
+                          <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${supportFilter === tab.key ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-200 text-gray-600'}`}>
+                            {tab.count}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Search Input */}
+                    <div className="relative w-full sm:w-72">
+                      <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                      <input
+                        type="text"
+                        placeholder="Search requester, email, or query..."
+                        value={supportSearchTerm}
+                        onChange={(e) => setSupportSearchTerm(e.target.value)}
+                        className="w-full pl-9 pr-4 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Inquiries Cards List */}
+                  <div className="space-y-4">
+                    {(() => {
+                      const filtered = supportRequests
+                        .filter(r => {
+                          if (supportFilter === 'pending') return r.status === 'pending';
+                          if (supportFilter === 'resolved') return r.status === 'resolved';
+                          return true;
+                        })
+                        .filter(r => {
+                          if (!supportSearchTerm) return true;
+                          const term = supportSearchTerm.toLowerCase();
+                          return (
+                            (r.fullName && r.fullName.toLowerCase().includes(term)) ||
+                            (r.email && r.email.toLowerCase().includes(term)) ||
+                            (r.phone && r.phone.toLowerCase().includes(term)) ||
+                            (r.farmAcreage && r.farmAcreage.toLowerCase().includes(term)) ||
+                            (r.message && r.message.toLowerCase().includes(term))
+                          );
+                        });
+
+                      if (filtered.length === 0) {
+                        return (
+                          <div className="bg-white rounded-2xl p-12 text-center border border-gray-200/70 space-y-3">
+                            <div className="w-14 h-14 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+                              <CheckCircle2 className="w-7 h-7" />
+                            </div>
+                            <h3 className="text-base font-bold text-gray-800">No Support Requests Found</h3>
+                            <p className="text-xs text-gray-500 max-w-sm mx-auto">
+                              {supportSearchTerm
+                                ? 'No inquiries match your current search query. Try clearing the search filter.'
+                                : 'There are currently no inquiries in this category.'}
+                            </p>
+                          </div>
+                        );
+                      }
+
+                      return filtered.map((req) => {
+                        const isPending = req.status === 'pending';
+                        return (
+                          <div
+                            key={req.id}
+                            className={`bg-white rounded-2xl p-6 shadow-xs border transition-all ${isPending ? 'border-amber-300/80 bg-gradient-to-r from-amber-50/20 to-white' : 'border-gray-200'
+                              }`}
+                          >
+                            <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 pb-4 border-b border-gray-100">
+                              {/* Left: Requester Info */}
+                              <div className="flex items-start gap-3.5">
+                                <div className={`w-11 h-11 rounded-2xl flex items-center justify-center text-sm font-bold flex-shrink-0 ${isPending
+                                  ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                                  : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                                  }`}>
+                                  {(req.fullName || 'G').charAt(0).toUpperCase()}
+                                </div>
+                                <div>
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <h3 className="text-base font-black text-gray-900">{req.fullName}</h3>
+                                    <span
+                                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 ${isPending
+                                        ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                                        : 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                        }`}
+                                    >
+                                      {isPending ? (
+                                        <>
+                                          <Clock className="w-3 h-3" />
+                                          <span>Pending Review</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <CheckCircle2 className="w-3 h-3" />
+                                          <span>Resolved</span>
+                                        </>
+                                      )}
+                                    </span>
+                                  </div>
+
+                                  <div className="flex items-center gap-4 text-xs text-gray-500 mt-1 flex-wrap">
+                                    <a
+                                      href={`mailto:${req.email}`}
+                                      className="flex items-center gap-1 text-emerald-700 hover:underline font-semibold"
+                                    >
+                                      <Mail className="w-3.5 h-3.5" />
+                                      <span>{req.email}</span>
+                                    </a>
+                                    {req.phone && (
+                                      <a
+                                        href={`tel:${req.phone}`}
+                                        className="flex items-center gap-1 text-gray-700 hover:underline"
+                                      >
+                                        <PhoneCall className="w-3.5 h-3.5 text-gray-400" />
+                                        <span>{req.phone}</span>
+                                      </a>
+                                    )}
+                                    {req.farmAcreage && (
+                                      <span className="flex items-center gap-1 text-gray-600">
+                                        <Leaf className="w-3.5 h-3.5 text-emerald-600" />
+                                        <span>{req.farmAcreage}</span>
+                                      </span>
+                                    )}
+                                    <span className="text-gray-400 text-[11px]">
+                                      Submitted {req.createdAt}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Right: Action Buttons */}
+                              <div className="flex items-center gap-2 self-end md:self-auto flex-wrap">
+                                <a
+                                  href={`mailto:${req.email}?subject=Re: AgriAI Agronomy Support Inquiry`}
+                                  className="px-3 py-1.5 rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50 text-xs font-bold flex items-center gap-1.5 transition-colors"
+                                >
+                                  <Mail className="w-3.5 h-3.5 text-emerald-600" />
+                                  <span>Reply Email</span>
+                                </a>
+
+                                <button
+                                  onClick={() => handleToggleSupportStatus(req.id, req.status)}
+                                  className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${isPending
+                                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+                                    : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                                    }`}
+                                >
+                                  {isPending ? (
+                                    <>
+                                      <Check className="w-3.5 h-3.5" />
+                                      <span>Mark Resolved</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Clock className="w-3.5 h-3.5 text-amber-600" />
+                                      <span>Reopen</span>
+                                    </>
+                                  )}
+                                </button>
+
+                                <button
+                                  onClick={() => handleDeleteSupport(req.id)}
+                                  className="p-1.5 rounded-xl hover:bg-red-50 text-gray-400 hover:text-red-600 transition-colors cursor-pointer"
+                                  title="Delete inquiry"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* Message Query Content */}
+                            <div className="mt-4 pt-1">
+                              <div className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">
+                                Field Query / Description
+                              </div>
+                              <div className="p-4 rounded-xl bg-gray-50/80 border border-gray-200 text-xs text-gray-800 leading-relaxed whitespace-pre-wrap font-sans">
+                                {req.message}
                               </div>
                             </div>
                           </div>
+                        );
+                      });
+                    })()}
+                  </div>
+                </div>
+              )}
 
-                          <button
-                            onClick={() => handleDeleteFeedback(fb.id)}
-                            className="p-1.5 rounded-xl hover:bg-red-50 text-gray-400 hover:text-red-600 transition-colors self-end sm:self-auto cursor-pointer"
-                            title="Delete review"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+              {/* VIEW: GROWER REVIEWS & FEEDBACK */}
+              {activeMenu === 'feedback' && (
+                <div className="space-y-6 animate-fadeIn">
+                  <div className="bg-white rounded-2xl p-6 shadow-xs border border-gray-200/70">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 pb-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold">
+                          <MessageSquare className="w-6 h-6 stroke-[2.2]" />
                         </div>
+                        <div>
+                          <h2 className="text-xl font-black text-gray-900">
+                            Grower Feedback &amp; Diagnostic Reviews
+                          </h2>
+                          <p className="text-xs text-gray-500">
+                            Field reviews submitted by farmers from the Home page and post-detection results.
+                          </p>
+                        </div>
+                      </div>
 
-                        <p className="mt-3 text-xs sm:text-sm text-gray-700 leading-relaxed italic">
-                          "{fb.comment}"
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={loadFeedbacks}
+                          disabled={feedbacksLoading}
+                          className="px-3.5 py-2 rounded-xl border border-gray-200 hover:bg-gray-50 text-xs font-bold text-gray-700 flex items-center gap-1.5 transition-colors cursor-pointer"
+                          title="Refresh Reviews"
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 ${feedbacksLoading ? 'animate-spin' : ''}`} />
+                          <span>Refresh</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Rating Summary Metrics */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4">
+                      <div className="p-4 rounded-xl bg-gray-50 border border-gray-200/80">
+                        <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">Average Rating</div>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="text-2xl font-black text-gray-900">{Number(feedbackStats?.averageRating || 0).toFixed(1)}</span>
+                          <div className="flex items-center gap-0.5 text-amber-400">
+                            {[1, 2, 3, 4, 5].map(s => (
+                              <Star
+                                key={s}
+                                className={`w-4 h-4 ${s <= Math.round(Number(feedbackStats?.averageRating || 0)) ? 'fill-amber-400 text-amber-400' : 'text-gray-300'}`}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                        <div className="text-[11px] text-gray-400 mt-0.5">Overall grower satisfaction score</div>
+                      </div>
+
+                      <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200">
+                        <div className="text-xs font-bold text-emerald-700 uppercase tracking-wider">Total Reviews</div>
+                        <div className="text-2xl font-black text-emerald-900 mt-1">{feedbacksList.length}</div>
+                        <div className="text-[11px] text-emerald-700/80 mt-0.5">Verified platform testimonials</div>
+                      </div>
+
+                      <div className="p-4 rounded-xl bg-blue-50 border border-blue-200">
+                        <div className="text-xs font-bold text-blue-700 uppercase tracking-wider">5-Star Ratings</div>
+                        <div className="text-2xl font-black text-blue-900 mt-1">
+                          {feedbacksList.filter(f => f.rating === 5).length}
+                        </div>
+                        <div className="text-[11px] text-blue-700/80 mt-0.5">Top-tier diagnostic approvals</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Reviews List */}
+                  <div className="space-y-4">
+                    {feedbacksList.length === 0 ? (
+                      <div className="bg-white rounded-2xl p-12 text-center border border-gray-200/70 space-y-3">
+                        <MessageSquare className="w-12 h-12 text-gray-400 mx-auto" />
+                        <h3 className="text-base font-bold text-gray-800">No Reviews Recorded Yet</h3>
+                        <p className="text-xs text-gray-500 max-w-sm mx-auto">
+                          User reviews submitted on the Home page or after foliar scans will appear here.
                         </p>
                       </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            )}
+                    ) : (
+                      feedbacksList.map(fb => (
+                        <div
+                          key={fb.id}
+                          className="bg-white rounded-2xl p-6 shadow-xs border border-gray-200/80 hover:border-emerald-500/40 transition-colors"
+                        >
+                          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-3 border-b border-gray-100">
+                            <div className="flex items-start gap-3.5">
+                              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-green-700 text-white font-bold text-sm flex items-center justify-center shrink-0">
+                                {(fb.userName || 'G').charAt(0).toUpperCase()}
+                              </div>
+                              <div>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <h3 className="text-base font-black text-gray-900">{fb.userName}</h3>
+                                  <div className="flex items-center gap-0.5 text-amber-400">
+                                    {[1, 2, 3, 4, 5].map(s => (
+                                      <Star
+                                        key={s}
+                                        className={`w-3.5 h-3.5 ${s <= fb.rating ? 'fill-amber-400 text-amber-400' : 'text-gray-300'}`}
+                                      />
+                                    ))}
+                                  </div>
+                                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
+                                    {fb.source === 'detection_result' ? 'Scan Diagnostic' : 'Home Review'}
+                                  </span>
+                                </div>
+                                <div className="text-xs text-gray-500 mt-0.5 flex items-center gap-3">
+                                  <span>{fb.roleOrFarm || 'Verified Grower'}</span>
+                                  {fb.userEmail && <span>&bull; {fb.userEmail}</span>}
+                                  <span className="text-gray-400 text-[11px]">&bull; {fb.createdAt}</span>
+                                </div>
+                              </div>
+                            </div>
 
-            {/* VIEW: ANALYTICS FALLBACK */}
-            {activeMenu === 'analytics' && (
-              <div className="bg-white rounded-2xl p-6 shadow-xs border border-gray-200/70 text-center py-12 space-y-3">
-                <BarChart2 className="w-12 h-12 text-emerald-600 mx-auto" />
-                <h3 className="text-lg font-black text-gray-900">
-                  Foliar Pathology Analytics
-                </h3>
-                <p className="text-xs text-gray-500 max-w-md mx-auto">
-                  Aggregated telemetry from field detections. All diagnostic scans are continuously processed and synced to MongoDB Atlas.
-                </p>
-                <button
-                  onClick={() => setActiveMenu('dashboard')}
-                  className="px-4 py-2 bg-[#0d381e] text-white rounded-xl text-xs font-bold"
-                >
-                  Return to Dashboard
-                </button>
-              </div>
-            )}
+                            <button
+                              onClick={() => handleDeleteFeedback(fb.id)}
+                              className="p-1.5 rounded-xl hover:bg-red-50 text-gray-400 hover:text-red-600 transition-colors self-end sm:self-auto cursor-pointer"
+                              title="Delete review"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+
+                          <p className="mt-3 text-xs sm:text-sm text-gray-700 leading-relaxed italic">
+                            "{fb.comment}"
+                          </p>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* VIEW: ANALYTICS FALLBACK */}
+              {activeMenu === 'analytics' && (
+                <div className="bg-white rounded-2xl p-6 shadow-xs border border-gray-200/70 text-center py-12 space-y-3">
+                  <BarChart2 className="w-12 h-12 text-emerald-600 mx-auto" />
+                  <h3 className="text-lg font-black text-gray-900">
+                    Foliar Pathology Analytics
+                  </h3>
+                  <p className="text-xs text-gray-500 max-w-md mx-auto">
+                    Aggregated telemetry from field detections. All diagnostic scans are continuously processed and synced to MongoDB Atlas.
+                  </p>
+                  <button
+                    onClick={() => setActiveMenu('dashboard')}
+                    className="px-4 py-2 bg-[#0d381e] text-white rounded-xl text-xs font-bold"
+                  >
+                    Return to Dashboard
+                  </button>
+                </div>
+              )}
 
             </div>
           </main>

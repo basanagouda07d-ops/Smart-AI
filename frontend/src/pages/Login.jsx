@@ -261,11 +261,18 @@ export default function Login() {
           </button>
 
           {/* Footer Switcher */}
-          <div className="text-center text-xs text-gray-400 pt-2 border-t border-emerald-500/10">
-            Don't have an account?{' '}
-            <Link to="/register" className="text-emerald-400 font-bold hover:underline">
-              Create an account
-            </Link>
+          <div className="text-center text-xs text-gray-400 pt-2 border-t border-emerald-500/10 space-y-2">
+            <div>
+              Don't have an account?{' '}
+              <Link to="/register" className="text-emerald-400 font-bold hover:underline">
+                Create an account
+              </Link>
+            </div>
+            <div>
+              <Link to="/admin/login" className="text-amber-300/90 hover:text-amber-200 font-semibold hover:underline">
+                Administrator? Open Admin Login &rarr;
+              </Link>
+            </div>
           </div>
 
         </div>

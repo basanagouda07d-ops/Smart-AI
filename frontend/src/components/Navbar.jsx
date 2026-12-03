@@ -15,7 +15,8 @@ import {
   LogOut,
   ChevronDown,
   Globe,
-  Check
+  Check,
+  Shield
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -209,6 +210,15 @@ export default function Navbar() {
             ) : (
               <div className="flex items-center gap-2.5">
                 <Link
+                  to="/admin/login"
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold text-amber-300 bg-amber-950/50 border border-amber-500/35 hover:bg-amber-900/60 hover:text-white transition-all shadow-sm"
+                  title="Open Administrator Login & Dashboard"
+                >
+                  <Shield className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Admin</span>
+                </Link>
+
+                <Link
                   to="/login"
                   className="flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold text-emerald-300 bg-emerald-950/70 border border-emerald-500/40 hover:bg-emerald-900/80 hover:text-white transition-all shadow-sm"
                 >
@@ -308,21 +318,31 @@ export default function Navbar() {
                 </button>
               </>
             ) : (
-              <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    to="/login"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="glow-btn py-2.5 rounded-xl text-center text-xs font-bold text-black flex items-center justify-center gap-1.5"
+                  >
+                    <LogIn className="w-3.5 h-3.5" />
+                    <span>Get Started</span>
+                  </Link>
+                  <Link
+                    to="/register"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="py-2.5 rounded-xl text-center text-xs font-bold text-emerald-300 bg-emerald-950/60 border border-emerald-500/30"
+                  >
+                    Register
+                  </Link>
+                </div>
                 <Link
-                  to="/login"
+                  to="/admin/login"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="glow-btn py-2.5 rounded-xl text-center text-xs font-bold text-black flex items-center justify-center gap-1.5"
+                  className="w-full py-2.5 rounded-xl text-center text-xs font-bold text-amber-300 bg-amber-950/40 border border-amber-500/30 flex items-center justify-center gap-1.5"
                 >
-                  <LogIn className="w-3.5 h-3.5" />
-                  <span>Get Started</span>
-                </Link>
-                <Link
-                  to="/register"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="py-2.5 rounded-xl text-center text-xs font-bold text-emerald-300 bg-emerald-950/60 border border-emerald-500/30"
-                >
-                  Register
+                  <Shield className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Admin Login</span>
                 </Link>
               </div>
             )}
