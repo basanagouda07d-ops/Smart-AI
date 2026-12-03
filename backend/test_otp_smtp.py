@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 
 # Load backend/.env
 backend_dir = os.path.dirname(os.path.abspath(__file__))
-load_dotenv(os.path.join(backend_dir, ".env"))
+load_dotenv(os.path.join(backend_dir, ".env"), override=True)
 
 smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip()
 try:
@@ -39,13 +39,14 @@ if not raw_user or not raw_pass:
 
 clean_user = raw_user.strip()
 clean_pass = raw_pass.replace(" ", "").strip()
+clean_from = (os.environ.get("SMTP_FROM") or clean_user).strip()
 
 recipient = sys.argv[1] if len(sys.argv) > 1 else clean_user
 test_otp = "842195"
 
 msg = MIMEMultipart("alternative")
 msg["Subject"] = f"{test_otp} is your AgriAI Test Verification Code"
-msg["From"] = email.utils.formataddr(("AgriAI Account Security", clean_user))
+msg["From"] = email.utils.formataddr(("AgriAI Account Security", clean_from))
 msg["To"] = recipient
 msg["Date"] = email.utils.formatdate(localtime=True)
 msg["Message-ID"] = email.utils.make_msgid(domain="agriai.org")

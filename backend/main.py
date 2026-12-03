@@ -20,7 +20,7 @@ import email.utils
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from datetime import datetime
-from typing import Optional
+from typing import Optional, Tuple
 from dotenv import load_dotenv
 import numpy as np
 import cv2
@@ -28,7 +28,7 @@ from PIL import Image, ImageOps
 
 # Load environment variables from backend/.env and root .env
 _backend_dir = os.path.dirname(os.path.abspath(__file__))
-load_dotenv(os.path.join(_backend_dir, ".env"))
+load_dotenv(os.path.join(_backend_dir, ".env"), override=True)
 load_dotenv(os.path.join(_backend_dir, "..", ".env"))
 
 # Reduce TensorFlow CPU startup overhead & log noise in server containers
@@ -265,12 +265,8 @@ class FeedbackCreateSchema(BaseModel):
 # ==========================================
 OTP_STORE: dict = {}
 
-def send_otp_email(recipient_email: str, otp_code: str) -> bool:
-    """
-    Dispatches a professional OTP email to the registered Gmail account via SMTP.
-    Supports STARTTLS (port 587) and SSL (port 465).
-    Falls back gracefully if SMTP is unconfigured while logging the code to console.
-    """
+def _get_smtp_config() -> Optional[dict]:
+    """Reads normalized SMTP settings from environment variables, including SMTP_FROM."""
     smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip()
     try:
         smtp_port = int(os.environ.get("SMTP_PORT", 587))
@@ -279,18 +275,58 @@ def send_otp_email(recipient_email: str, otp_code: str) -> bool:
 
     raw_user = os.environ.get("SMTP_USER") or os.environ.get("GMAIL_USER")
     raw_pass = os.environ.get("SMTP_PASSWORD") or os.environ.get("GMAIL_APP_PASSWORD")
-
     if not raw_user or not raw_pass:
-        print(f"[OTP Service] SMTP credentials not configured in backend/.env. Verification OTP for {recipient_email}: {otp_code}")
-        return False
+        return None
 
     smtp_user = raw_user.strip()
     smtp_pass = raw_pass.replace(" ", "").strip()
+    smtp_from = (os.environ.get("SMTP_FROM") or smtp_user).strip()
+    return {
+        "host": smtp_host,
+        "port": smtp_port,
+        "user": smtp_user,
+        "password": smtp_pass,
+        "from_email": smtp_from,
+    }
+
+def _dispatch_smtp_message(cfg: dict, msg: MIMEMultipart, to_addrs: Optional[list] = None) -> None:
+    """Connects via SSL (465) or STARTTLS (587) with 465 fallback on socket/network errors."""
+    if cfg["port"] == 465:
+        with smtplib.SMTP_SSL(cfg["host"], 465, timeout=15) as s:
+            s.login(cfg["user"], cfg["password"])
+            s.send_message(msg, to_addrs=to_addrs)
+        return
+
+    try:
+        with smtplib.SMTP(cfg["host"], cfg["port"], timeout=15) as s:
+            s.ehlo()
+            s.starttls()
+            s.ehlo()
+            s.login(cfg["user"], cfg["password"])
+            s.send_message(msg, to_addrs=to_addrs)
+    except smtplib.SMTPAuthenticationError:
+        raise
+    except (OSError, TimeoutError, smtplib.SMTPException):
+        # Fallback to port 465 SMTP_SSL if STARTTLS port (587) is blocked on cloud host
+        with smtplib.SMTP_SSL(cfg["host"], 465, timeout=15) as s:
+            s.login(cfg["user"], cfg["password"])
+            s.send_message(msg, to_addrs=to_addrs)
+
+def send_otp_email_with_status(recipient_email: str, otp_code: str) -> Tuple[bool, Optional[str]]:
+    """
+    Dispatches a professional OTP email to the registered Gmail account via SMTP.
+    Returns (True, None) on success or (False, safe_error_reason) on failure.
+    """
+    cfg = _get_smtp_config()
+    if not cfg:
+        reason = "SMTP_USER or SMTP_PASSWORD environment variables are not configured on the server."
+        print(f"[OTP Service] {reason} Verification OTP for {recipient_email}: {otp_code}")
+        return False, reason
 
     try:
         msg = MIMEMultipart("alternative")
         msg["Subject"] = f"{otp_code} is your AgriAI Password Reset Code"
-        msg["From"] = email.utils.formataddr(("AgriAI Account Security", smtp_user))
+        msg["From"] = email.utils.formataddr(("AgriAI Account Security", cfg["from_email"]))
         msg["To"] = recipient_email
         msg["Date"] = email.utils.formatdate(localtime=True)
         msg["Message-ID"] = email.utils.make_msgid(domain="agriai.org")
@@ -340,51 +376,37 @@ def send_otp_email(recipient_email: str, otp_code: str) -> bool:
 </html>"""
         msg.attach(MIMEText(html_body, "html", "utf-8"))
 
-        if smtp_port == 465:
-            with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=15) as s:
-                s.login(smtp_user, smtp_pass)
-                s.send_message(msg)
-        else:
-            with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as s:
-                s.ehlo()
-                s.starttls()
-                s.ehlo()
-                s.login(smtp_user, smtp_pass)
-                s.send_message(msg)
+        _dispatch_smtp_message(cfg, msg)
 
-        print(f"[OTP Service] Successfully dispatched real OTP email to {recipient_email} via {smtp_host}:{smtp_port}")
-        return True
+        print(f"[OTP Service] Successfully dispatched real OTP email to {recipient_email} via {cfg['host']}:{cfg['port']}")
+        return True, None
     except smtplib.SMTPAuthenticationError as auth_err:
+        reason = "Gmail SMTP rejected login (535 Authentication Error). Verify SMTP_USER and 16-char Google App Password in server environment."
         print(f"[OTP Service] Gmail SMTP Authentication Error: {auth_err}. Ensure you are using a 16-character Google App Password (myaccount.google.com/apppasswords), NOT your regular Google account password.")
-        return False
+        return False, reason
     except Exception as e:
+        reason = f"SMTP connection failed ({type(e).__name__}: {e})."
         print(f"[OTP Service] SMTP send failed: {type(e).__name__}: {e}")
-        return False
+        return False, reason
+
+def send_otp_email(recipient_email: str, otp_code: str) -> bool:
+    """Boolean wrapper around send_otp_email_with_status for callers needing only success flag."""
+    ok, _ = send_otp_email_with_status(recipient_email, otp_code)
+    return ok
 
 def send_welcome_registration_email(recipient_email: str, full_name: str) -> bool:
     """
     Dispatches a welcome email when a user registers on the website.
     """
-    smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip()
-    try:
-        smtp_port = int(os.environ.get("SMTP_PORT", 587))
-    except (ValueError, TypeError):
-        smtp_port = 587
-
-    raw_user = os.environ.get("SMTP_USER") or os.environ.get("GMAIL_USER")
-    raw_pass = os.environ.get("SMTP_PASSWORD") or os.environ.get("GMAIL_APP_PASSWORD")
-
-    if not raw_user or not raw_pass:
+    cfg = _get_smtp_config()
+    if not cfg:
         print(f"[Email Service] SMTP credentials not set. Registration email for {recipient_email} skipped.")
         return False
-
-    smtp_user = raw_user.strip()
-    smtp_pass = raw_pass.replace(" ", "").strip()
 
     try:
         msg = MIMEMultipart("alternative")
         msg["Subject"] = "Welcome to AgriAI! You have registered to the website"
-        msg["From"] = email.utils.formataddr(("AgriAI Onion Health", smtp_user))
+        msg["From"] = email.utils.formataddr(("AgriAI Onion Health", cfg["from_email"]))
         msg["To"] = recipient_email
         msg["Date"] = email.utils.formatdate(localtime=True)
         msg["Message-ID"] = email.utils.make_msgid(domain="agriai.org")
@@ -440,17 +462,7 @@ def send_welcome_registration_email(recipient_email: str, full_name: str) -> boo
 </html>"""
         msg.attach(MIMEText(html_body, "html", "utf-8"))
 
-        if smtp_port == 465:
-            with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=15) as s:
-                s.login(smtp_user, smtp_pass)
-                s.send_message(msg)
-        else:
-            with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as s:
-                s.ehlo()
-                s.starttls()
-                s.ehlo()
-                s.login(smtp_user, smtp_pass)
-                s.send_message(msg)
+        _dispatch_smtp_message(cfg, msg)
 
         print(f"[Email Service] Successfully sent registration welcome email to {recipient_email}")
         return True
@@ -462,26 +474,15 @@ def send_login_notification_email(recipient_email: str, full_name: str, login_ti
     """
     Dispatches a security notification email when a user successfully logs in to the website.
     """
-    smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip()
-    try:
-        smtp_port = int(os.environ.get("SMTP_PORT", 587))
-    except (ValueError, TypeError):
-        smtp_port = 587
-
-    raw_user = os.environ.get("SMTP_USER") or os.environ.get("GMAIL_USER")
-    raw_pass = os.environ.get("SMTP_PASSWORD") or os.environ.get("GMAIL_APP_PASSWORD")
-
-    if not raw_user or not raw_pass:
+    cfg = _get_smtp_config()
+    if not cfg:
         print(f"[Email Service] SMTP credentials not set. Login notification for {recipient_email} skipped.")
         return False
-
-    smtp_user = raw_user.strip()
-    smtp_pass = raw_pass.replace(" ", "").strip()
 
     try:
         msg = MIMEMultipart("alternative")
         msg["Subject"] = "Security Alert: You have successfully logged in to AgriAI"
-        msg["From"] = email.utils.formataddr(("AgriAI Security Alert", smtp_user))
+        msg["From"] = email.utils.formataddr(("AgriAI Security Alert", cfg["from_email"]))
         msg["To"] = recipient_email
         msg["Date"] = email.utils.formatdate(localtime=True)
         msg["Message-ID"] = email.utils.make_msgid(domain="agriai.org")
@@ -539,17 +540,7 @@ def send_login_notification_email(recipient_email: str, full_name: str, login_ti
 </html>"""
         msg.attach(MIMEText(html_body, "html", "utf-8"))
 
-        if smtp_port == 465:
-            with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=15) as s:
-                s.login(smtp_user, smtp_pass)
-                s.send_message(msg)
-        else:
-            with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as s:
-                s.ehlo()
-                s.starttls()
-                s.ehlo()
-                s.login(smtp_user, smtp_pass)
-                s.send_message(msg)
+        _dispatch_smtp_message(cfg, msg)
 
         print(f"[Email Service] Successfully sent login alert email to {recipient_email}")
         return True
@@ -566,28 +557,17 @@ def send_admin_login_report_email(admin_email: str, login_time: str) -> bool:
     Sends an executive briefing email to the administrator on successful login,
     reporting total registered users, logged-in user counts, scan metrics, and recent user activity.
     """
-    smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip()
-    try:
-        smtp_port = int(os.environ.get("SMTP_PORT", 587))
-    except (ValueError, TypeError):
-        smtp_port = 587
-
-    raw_user = os.environ.get("SMTP_USER") or os.environ.get("GMAIL_USER")
-    raw_pass = os.environ.get("SMTP_PASSWORD") or os.environ.get("GMAIL_APP_PASSWORD")
-
-    if not raw_user or not raw_pass:
+    cfg = _get_smtp_config()
+    if not cfg:
         print(f"[Admin Report] SMTP credentials not set. Report skipped.")
         return False
-
-    smtp_user = raw_user.strip()
-    smtp_pass = raw_pass.replace(" ", "").strip()
 
     stats = get_user_activity_summary()
 
     try:
         msg = MIMEMultipart("alternative")
         msg["Subject"] = f"📊 AgriAI Admin Report: {stats['total_registered']} Registered Users, {stats['unique_logged_in']} Logged In"
-        msg["From"] = email.utils.formataddr(("AgriAI Operations Control", smtp_user))
+        msg["From"] = email.utils.formataddr(("AgriAI Operations Control", cfg["from_email"]))
         msg["To"] = admin_email
         msg["Date"] = email.utils.formatdate(localtime=True)
         msg["Message-ID"] = email.utils.make_msgid(domain="agriai.org")
@@ -710,20 +690,10 @@ def send_admin_login_report_email(admin_email: str, login_time: str) -> bool:
         msg.attach(MIMEText(html_body, "html", "utf-8"))
 
         recipients = [admin_email]
-        if smtp_user.lower() != admin_email.lower():
-            recipients.append(smtp_user)
+        if cfg["user"].lower() != admin_email.lower():
+            recipients.append(cfg["user"])
 
-        if smtp_port == 465:
-            with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=15) as s:
-                s.login(smtp_user, smtp_pass)
-                s.send_message(msg, to_addrs=recipients)
-        else:
-            with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as s:
-                s.ehlo()
-                s.starttls()
-                s.ehlo()
-                s.login(smtp_user, smtp_pass)
-                s.send_message(msg, to_addrs=recipients)
+        _dispatch_smtp_message(cfg, msg, to_addrs=recipients)
 
         print(f"[Admin Report] Successfully dispatched admin briefing email to {recipients}")
         return True
@@ -736,21 +706,10 @@ def send_support_request_admin_notification(req_dict: dict) -> bool:
     Dispatches an immediate notification email to the administrator when an agronomy
     or engineering support inquiry is submitted from the About & Contact page.
     """
-    smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip()
-    try:
-        smtp_port = int(os.environ.get("SMTP_PORT", 587))
-    except (ValueError, TypeError):
-        smtp_port = 587
-
-    raw_user = os.environ.get("SMTP_USER") or os.environ.get("GMAIL_USER")
-    raw_pass = os.environ.get("SMTP_PASSWORD") or os.environ.get("GMAIL_APP_PASSWORD")
-
-    if not raw_user or not raw_pass:
+    cfg = _get_smtp_config()
+    if not cfg:
         print(f"[Support Notification] SMTP credentials not set. Support request from {req_dict.get('email')} logged locally.")
         return False
-
-    smtp_user = raw_user.strip()
-    smtp_pass = raw_pass.replace(" ", "").strip()
 
     admin_email = get_admin_email()
     full_name = req_dict.get("full_name", "Farmer / Grower")
@@ -763,7 +722,7 @@ def send_support_request_admin_notification(req_dict: dict) -> bool:
     try:
         msg = MIMEMultipart("alternative")
         msg["Subject"] = f"🌱 [AgriAI Support] New Agronomy Request from {full_name}"
-        msg["From"] = email.utils.formataddr(("AgriAI Agronomy Desk", smtp_user))
+        msg["From"] = email.utils.formataddr(("AgriAI Agronomy Desk", cfg["from_email"]))
         msg["To"] = admin_email
         msg["Date"] = email.utils.formatdate(localtime=True)
         msg["Message-ID"] = email.utils.make_msgid(domain="agriai.org")
@@ -851,20 +810,10 @@ def send_support_request_admin_notification(req_dict: dict) -> bool:
         msg.attach(MIMEText(html_body, "html", "utf-8"))
 
         recipients = [admin_email]
-        if smtp_user.lower() != admin_email.lower():
-            recipients.append(smtp_user)
+        if cfg["user"].lower() != admin_email.lower():
+            recipients.append(cfg["user"])
 
-        if smtp_port == 465:
-            with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=15) as s:
-                s.login(smtp_user, smtp_pass)
-                s.send_message(msg, to_addrs=recipients)
-        else:
-            with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as s:
-                s.ehlo()
-                s.starttls()
-                s.ehlo()
-                s.login(smtp_user, smtp_pass)
-                s.send_message(msg, to_addrs=recipients)
+        _dispatch_smtp_message(cfg, msg, to_addrs=recipients)
 
         print(f"[Support Notification] Successfully dispatched support request email to {recipients}")
         return True
@@ -876,21 +825,10 @@ def send_feedback_admin_notification(fb_dict: dict) -> bool:
     """
     Dispatches an email alert to the administrator when a user submits a review or feedback.
     """
-    smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip()
-    try:
-        smtp_port = int(os.environ.get("SMTP_PORT", 587))
-    except (ValueError, TypeError):
-        smtp_port = 587
-
-    raw_user = os.environ.get("SMTP_USER") or os.environ.get("GMAIL_USER")
-    raw_pass = os.environ.get("SMTP_PASSWORD") or os.environ.get("GMAIL_APP_PASSWORD")
-
-    if not raw_user or not raw_pass:
+    cfg = _get_smtp_config()
+    if not cfg:
         print(f"[Feedback Notification] SMTP credentials not set. Review from {fb_dict.get('user_name')} logged locally.")
         return False
-
-    smtp_user = raw_user.strip()
-    smtp_pass = raw_pass.replace(" ", "").strip()
 
     admin_email = get_admin_email()
     user_name = fb_dict.get("user_name", "Grower")
@@ -907,7 +845,7 @@ def send_feedback_admin_notification(fb_dict: dict) -> bool:
     try:
         msg = MIMEMultipart("alternative")
         msg["Subject"] = f"⭐ [AgriAI Review] New {rating}-Star Feedback from {user_name}"
-        msg["From"] = email.utils.formataddr(("AgriAI Grower Feedback", smtp_user))
+        msg["From"] = email.utils.formataddr(("AgriAI Grower Feedback", cfg["from_email"]))
         msg["To"] = admin_email
         msg["Date"] = email.utils.formatdate(localtime=True)
         msg["Message-ID"] = email.utils.make_msgid(domain="agriai.org")
@@ -989,20 +927,10 @@ def send_feedback_admin_notification(fb_dict: dict) -> bool:
         msg.attach(MIMEText(html_body, "html", "utf-8"))
 
         recipients = [admin_email]
-        if smtp_user.lower() != admin_email.lower():
-            recipients.append(smtp_user)
+        if cfg["user"].lower() != admin_email.lower():
+            recipients.append(cfg["user"])
 
-        if smtp_port == 465:
-            with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=15) as s:
-                s.login(smtp_user, smtp_pass)
-                s.send_message(msg, to_addrs=recipients)
-        else:
-            with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as s:
-                s.ehlo()
-                s.starttls()
-                s.ehlo()
-                s.login(smtp_user, smtp_pass)
-                s.send_message(msg, to_addrs=recipients)
+        _dispatch_smtp_message(cfg, msg, to_addrs=recipients)
 
         print(f"[Feedback Notification] Dispatched feedback notification email to {recipients}")
         return True
@@ -2107,7 +2035,7 @@ def request_password_reset_otp(data: ForgotPasswordRequestSchema):
     }
 
     # 3. Dispatch to Gmail
-    email_dispatched = send_otp_email(clean_email, otp_code)
+    email_dispatched, smtp_error = send_otp_email_with_status(clean_email, otp_code)
     print(f"[AgriAI Security] Password reset OTP for {clean_email}: {otp_code} (Dispatched via SMTP: {email_dispatched})")
 
     if email_dispatched:
@@ -2118,10 +2046,10 @@ def request_password_reset_otp(data: ForgotPasswordRequestSchema):
             "emailDispatched": True
         }
     else:
-        # Never leak OTP to the browser. Require working SMTP to deliver email to the registered Gmail.
+        # Never leak OTP to the browser. Return exact safe SMTP failure reason.
         raise HTTPException(
             status_code=500,
-            detail="Failed to dispatch verification email to your Gmail. Please ensure valid SMTP credentials (Google App Password) are configured in backend/.env."
+            detail=f"Failed to dispatch verification email to your Gmail: {smtp_error or 'Ensure valid SMTP credentials (Google App Password) are configured on the backend server.'}"
         )
 
 @app.post("/api/auth/forgot-password/verify-otp")
