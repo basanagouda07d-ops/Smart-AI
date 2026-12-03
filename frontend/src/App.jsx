@@ -123,12 +123,59 @@ function AppContent() {
   );
 }
 
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, errorMessage: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, errorMessage: error?.message || 'An unexpected UI error occurred.' };
+  }
+
+  componentDidCatch(error, errorInfo) {
+    console.error('AgriAI UI ErrorBoundary caught:', error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-[#030e07] text-gray-100 flex items-center justify-center p-6 font-sans">
+          <div className="max-w-md w-full rounded-3xl bg-[#06180e] border border-emerald-500/30 p-8 text-center space-y-4 shadow-2xl">
+            <h2 className="text-xl font-black text-white">Something went wrong</h2>
+            <p className="text-xs text-gray-400 leading-relaxed">
+              {this.state.errorMessage || 'A temporary display issue occurred. Reloading usually resolves this right away.'}
+            </p>
+            <div className="flex items-center justify-center gap-3 pt-2">
+              <button
+                onClick={() => window.location.assign('/')}
+                className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-bold transition-colors cursor-pointer"
+              >
+                Return Home
+              </button>
+              <button
+                onClick={() => window.location.reload()}
+                className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-gray-200 text-xs font-bold transition-colors cursor-pointer"
+              >
+                Reload Page
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   return (
-    <AuthProvider>
-      <LanguageProvider>
-        <AppContent />
-      </LanguageProvider>
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <LanguageProvider>
+          <AppContent />
+        </LanguageProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

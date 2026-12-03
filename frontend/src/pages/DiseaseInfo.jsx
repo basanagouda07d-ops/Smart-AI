@@ -68,32 +68,38 @@ export default function DiseaseInfo() {
 
             {/* Disease List */}
             <div className="space-y-2">
-              {filteredDiseases.map((d) => {
-                const isSelected = d.id === selectedDiseaseId;
-                return (
-                  <button
-                    key={d.id}
-                    onClick={() => setSelectedDiseaseId(d.id)}
-                    className={`w-full text-left p-3.5 rounded-2xl border transition-all ${
-                      isSelected
-                        ? 'bg-emerald-600/20 border-emerald-400/50 shadow-[0_0_15px_rgba(34,197,94,0.2)]'
-                        : 'bg-[#04120a]/60 border-emerald-500/15 hover:border-emerald-500/35'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${d.severityColor}`}>
-                        {d.severity}
-                      </span>
-                      <span className="text-[10px] font-mono text-emerald-400">
-                        {d.defaultConfidence}% Bench
-                      </span>
-                    </div>
+              {filteredDiseases.length === 0 ? (
+                <div className="p-4 rounded-2xl bg-[#04120a]/60 border border-emerald-500/15 text-center text-xs text-gray-400">
+                  No matching onion diseases found for "{searchTerm}".
+                </div>
+              ) : (
+                filteredDiseases.map((d) => {
+                  const isSelected = d.id === selectedDiseaseId;
+                  return (
+                    <button
+                      key={d.id}
+                      onClick={() => setSelectedDiseaseId(d.id)}
+                      className={`w-full text-left p-3.5 rounded-2xl border transition-all ${
+                        isSelected
+                          ? 'bg-emerald-600/20 border-emerald-400/50 shadow-[0_0_15px_rgba(34,197,94,0.2)]'
+                          : 'bg-[#04120a]/60 border-emerald-500/15 hover:border-emerald-500/35'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${d.severityColor}`}>
+                          {d.severity}
+                        </span>
+                        <span className="text-[10px] font-mono text-emerald-400">
+                          {d.defaultConfidence}% Bench
+                        </span>
+                      </div>
 
-                    <h4 className="text-sm font-bold text-white mt-1.5">{d.name}</h4>
-                    <p className="text-[11px] italic text-gray-400 font-mono truncate">{d.scientificName}</p>
-                  </button>
-                );
-              })}
+                      <h4 className="text-sm font-bold text-white mt-1.5">{d.name}</h4>
+                      <p className="text-[11px] italic text-gray-400 font-mono truncate">{d.scientificName}</p>
+                    </button>
+                  );
+                })
+              )}
             </div>
 
           </div>

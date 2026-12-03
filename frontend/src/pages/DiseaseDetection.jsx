@@ -26,7 +26,7 @@ import {
 import { detectOnionDisease, submitFeedback } from '../services/api';
 import { diseasesData } from '../data/diseasesData';
 import TreatmentCard from '../components/TreatmentCard';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, extractApiError } from '../context/AuthContext';
 import { validateOnionImage } from '../utils/onionImageValidator';
 import { generateFieldReportPdf } from '../utils/generateFieldReportPdf';
 import { useLanguage } from '../context/LanguageContext';
@@ -34,7 +34,7 @@ import { useLanguage } from '../context/LanguageContext';
 export default function DiseaseDetection() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const { language, setLanguage, languages, t, localizeDisease, currentLanguageInfo } = useLanguage();
   const fileInputRef = useRef(null);
   const videoRef = useRef(null);
@@ -58,6 +58,7 @@ export default function DiseaseDetection() {
   const [feedbackComment, setFeedbackComment] = useState('');
   const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
   const [feedbackSubmitting, setFeedbackSubmitting] = useState(false);
+  const [feedbackError, setFeedbackError] = useState('');
 
   // Localized detection result based on active regional language
   const locResult = detectionResult ? (localizeDisease(detectionResult) || detectionResult) : null;
@@ -102,12 +103,17 @@ export default function DiseaseDetection() {
     setDetectionResult(null);
     setScanHistorySaved(false);
     setFeedbackSubmitted(false);
+    setFeedbackError('');
     setFeedbackComment('');
     startAnalysis(file);
   };
 
   // Live Camera Controls
   const startWebcam = async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      alert('Camera access is not available in this browser context. Please upload an image file instead.');
+      return;
+    }
     try {
       setIsWebcamActive(true);
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -149,6 +155,7 @@ export default function DiseaseDetection() {
   const handleSubmitDetectionFeedback = async (e) => {
     e.preventDefault();
     setFeedbackSubmitting(true);
+    setFeedbackError('');
     try {
       await submitFeedback({
         userName: user?.fullName || 'Verified Field Grower',
@@ -161,6 +168,7 @@ export default function DiseaseDetection() {
       setFeedbackSubmitted(true);
     } catch (err) {
       console.error('Error submitting detection feedback:', err);
+      setFeedbackError(extractApiError(err, 'Unable to submit diagnostic review. Please try again.'));
     } finally {
       setFeedbackSubmitting(false);
     }
@@ -764,7 +772,7 @@ export default function DiseaseDetection() {
                     Characteristic Foliage Symptoms
                   </h4>
                   <ul className="space-y-1.5 text-xs text-gray-300">
-                    {detectionResult.symptoms.map((symptom, idx) => (
+                    {detectionResult.symptoms?.map((symptom, idx) => (
                       <li key={idx} className="flex items-start gap-2">
                         <span className="text-emerald-400 font-bold">•</span>
                         <span>{symptom}</span>
@@ -778,10 +786,10 @@ export default function DiseaseDetection() {
                   <div className="text-xs font-bold text-emerald-300">Optimal Disease Microclimate:</div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-gray-300">
                     <div>
-                      <span className="text-gray-400">Temperature:</span> {detectionResult.spreadConditions.temperature}
+                      <span className="text-gray-400">Temperature:</span> {detectionResult.spreadConditions?.temperature || '21°C - 30°C'}
                     </div>
                     <div>
-                      <span className="text-gray-400">Humidity:</span> {detectionResult.spreadConditions.humidity}
+                      <span className="text-gray-400">Humidity:</span> {detectionResult.spreadConditions?.humidity || '80%+ relative humidity'}
                     </div>
                   </div>
                 </div>
@@ -820,10 +828,10 @@ export default function DiseaseDetection() {
                   </div>
 
                   <button
-                    onClick={() => navigate('/dashboard')}
-                    className="flex items-center gap-1.5 text-xs font-semibold text-emerald-400 hover:text-emerald-300"
+                    onClick={() => navigate(isAdmin ? '/dashboard' : '/diseases')}
+                    className="flex items-center gap-1.5 text-xs font-semibold text-emerald-400 hover:text-emerald-300 cursor-pointer"
                   >
-                    <span>View in Dashboard</span>
+                    <span>{isAdmin ? 'View in Dashboard' : 'View Disease Guide'}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -886,6 +894,13 @@ export default function DiseaseDetection() {
                     <span className="text-xs font-bold text-amber-300 ml-1.5">{feedbackRating}.0</span>
                   </div>
                 </div>
+
+                {feedbackError && (
+                  <div className="p-3 rounded-xl bg-red-950/60 border border-red-500/40 text-red-200 text-xs flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
+                    <span>{feedbackError}</span>
+                  </div>
+                )}
 
                 <div className="flex flex-col sm:flex-row items-center gap-3">
                   <input
@@ -979,10 +994,10 @@ export default function DiseaseDetection() {
             <div className="p-3.5 rounded-xl bg-[#021006] border border-emerald-500/20 space-y-1.5 text-xs text-gray-300">
               <div className="font-bold text-emerald-300">Certified Immediate Treatment:</div>
               <div>
-                <strong>Chemical Option:</strong> {detectionResult.chemicalTreatments[0]?.name} ({detectionResult.chemicalTreatments[0]?.dosage})
+                <strong>Chemical Option:</strong> {detectionResult.chemicalTreatments?.[0]?.name || 'Consult Agronomy Guide'} ({detectionResult.chemicalTreatments?.[0]?.dosage || 'Follow standard label'})
               </div>
               <div>
-                <strong>Organic Option:</strong> {detectionResult.organicTreatments[0]?.title} ({detectionResult.organicTreatments[0]?.dosage})
+                <strong>Organic Option:</strong> {detectionResult.organicTreatments?.[0]?.title || 'Bio-Control Regimen'} ({detectionResult.organicTreatments?.[0]?.dosage || 'Weekly foliar spray'})
               </div>
             </div>
 

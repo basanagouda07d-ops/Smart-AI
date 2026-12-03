@@ -13,6 +13,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { submitFeedback, getFeedbacks } from '../services/api';
+import { extractApiError } from '../context/AuthContext';
 
 export default function FeedbackSection() {
   const [feedbacks, setFeedbacks] = useState([]);
@@ -84,7 +85,7 @@ export default function FeedbackSection() {
       }
     } catch (err) {
       console.error('Error submitting feedback:', err);
-      setErrorMsg(err.response?.data?.detail || 'Failed to submit review. Please try again.');
+      setErrorMsg(extractApiError(err, 'Failed to submit review. Please try again.'));
     } finally {
       setSubmitting(false);
     }
@@ -112,7 +113,7 @@ export default function FeedbackSection() {
             {totalCount > 0 ? (
               <div className="flex items-center gap-6 pt-2 flex-wrap">
                 <div className="flex items-center gap-3">
-                  <div className="text-4xl font-black text-white tracking-tight">{avgRating.toFixed(1)}</div>
+                  <div className="text-4xl font-black text-white tracking-tight">{Number(avgRating || 0).toFixed(1)}</div>
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-1 text-amber-400">
                       {[1, 2, 3, 4, 5].map((star) => (

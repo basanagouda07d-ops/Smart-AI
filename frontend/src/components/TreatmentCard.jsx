@@ -47,9 +47,17 @@ export default function TreatmentCard({ disease }) {
       text += `${i + 1}. ${p}\n`;
     });
 
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+    try {
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(text);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2500);
+      } else {
+        alert('Clipboard copy is unavailable in this browser context. Please use Download Field Report instead.');
+      }
+    } catch (err) {
+      console.error('Clipboard copy failed:', err);
+    }
   };
 
   const handleDownloadPdf = () => {

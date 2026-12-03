@@ -17,6 +17,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { submitSupportRequest } from '../services/api';
+import { extractApiError } from '../context/AuthContext';
 
 export default function AboutContact() {
   const navigate = useNavigate();
@@ -49,7 +50,7 @@ export default function AboutContact() {
       });
     } catch (err) {
       console.error('Error submitting support inquiry:', err);
-      setErrorMsg(err.response?.data?.detail || 'Unable to submit your inquiry right now. Please try again.');
+      setErrorMsg(extractApiError(err, 'Unable to submit your inquiry right now. Please try again.'));
     } finally {
       setIsSubmitting(false);
     }

@@ -209,8 +209,12 @@ export async function getScanHistory() {
     return response.data || [];
   } catch (error) {
     console.warn('Could not fetch scans from backend:', error.message);
-    const local = localStorage.getItem('agriai_scan_history');
-    return local ? JSON.parse(local) : [];
+    try {
+      const local = localStorage.getItem('agriai_scan_history');
+      return local ? JSON.parse(local) : [];
+    } catch {
+      return [];
+    }
   }
 }
 
