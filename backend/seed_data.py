@@ -1,16 +1,18 @@
 import os
 import glob
-import json
 import shutil
-import sqlite3
 from datetime import datetime
+from dotenv import load_dotenv
 
-BASE_DIR = r"D:\spidermann\SmartAI\backend"
-DB_PATH = os.path.join(BASE_DIR, "agriai.db")
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+load_dotenv(os.path.join(BASE_DIR, ".env"))
+
+from db_mongo import init_mongo, mongo_save_scan
+
 UPLOADS_DIR = os.path.join(BASE_DIR, "uploads")
 os.makedirs(UPLOADS_DIR, exist_ok=True)
 
-dataset_dir = r"D:\spidermann\SmartAI\dataset\augment"
+dataset_dir = os.path.join(os.path.dirname(BASE_DIR), "dataset", "augment")
 samples = [
     ("healthy", "Healthy Onion Crop", "Allium cepa", "Healthy", 96.4, os.path.join(dataset_dir, "augment", "healthy_augment", "*.jpg")),
     ("purple_blotch", "Purple Blotch", "Alternaria porri", "Severe", 95.1, os.path.join(dataset_dir, "purple blotch_augment", "*.jpg")),
@@ -18,8 +20,8 @@ samples = [
     ("iris_yellow_virus", "Iris Yellow Spot Virus (IYSV)", "Tospovirus (IYSV)", "Severe", 89.2, os.path.join(dataset_dir, "augment", "Iris yellow virus_augment", "*.jpg"))
 ]
 
-conn = sqlite3.connect(DB_PATH)
-cursor = conn.cursor()
+if not init_mongo():
+    raise RuntimeError("Cannot seed scans: MongoDB is not connected. Check MONGODB_URI and Atlas settings.")
 
 for d_id, d_name, sci_name, sev, conf, pattern in samples:
     matching = glob.glob(pattern)
@@ -36,33 +38,25 @@ for d_id, d_name, sci_name, sev, conf, pattern in samples:
             {"id": "healthy" if d_id != "healthy" else "purple_blotch", "name": "Healthy" if d_id != "healthy" else "Purple Blotch", "probability": round(100.0 - conf, 1)}
         ]
 
-        cursor.execute('''
-            INSERT OR REPLACE INTO scans (
-                id, filename, image_url, disease_id, disease_name, scientific_name,
-                severity, confidence, foliar_coverage, lesion_area, chlorophyll_index,
-                diagnostic_basis, probabilities, inference_time_ms, source, location_tag, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ''', (
-            scan_id,
-            target_fname,
-            f"/uploads/{target_fname}",
-            d_id,
-            d_name,
-            sci_name,
-            sev,
-            conf,
-            84.0 if d_id != "healthy" else 95.0,
-            16.0 if d_id != "healthy" else 0.0,
-            76.0 if d_id != "healthy" else 98.0,
-            f"Verified allium pathology scan from {os.path.basename(src_img)}",
-            json.dumps(probs),
-            72,
-            "Deep Learning CNN Model",
-            "Sector Alpha Plot",
-            datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        ))
-        print(f"Seeded: {scan_id} - {d_name} ({conf}%)")
+        saved = mongo_save_scan({
+            "id": scan_id,
+            "filename": target_fname,
+            "image_url": f"/uploads/{target_fname}",
+            "disease_id": d_id,
+            "disease_name": d_name,
+            "scientific_name": sci_name,
+            "severity": sev,
+            "confidence": conf,
+            "foliar_coverage": 84.0 if d_id != "healthy" else 95.0,
+            "lesion_area": 16.0 if d_id != "healthy" else 0.0,
+            "chlorophyll_index": 76.0 if d_id != "healthy" else 98.0,
+            "diagnostic_basis": f"Verified allium pathology scan from {os.path.basename(src_img)}",
+            "probabilities": probs,
+            "inference_time_ms": 72,
+            "source": "Deep Learning CNN Model",
+            "location_tag": "Sector Alpha Plot",
+            "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        })
+        print(f"Seeded in MongoDB ({saved}): {scan_id} - {d_name} ({conf}%)")
 
-conn.commit()
-conn.close()
-print("Done seeding database!")
+print("Done seeding MongoDB database!")

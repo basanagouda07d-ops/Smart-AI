@@ -287,7 +287,7 @@ export default function Dashboard() {
     link.click();
   };
 
-  // Helper to parse dates from various formats (SQLite ISO, Bullet formatted strings, Timestamps)
+  // Helper to parse dates from various formats (ISO strings, Bullet formatted strings, Timestamps)
   const parseScanDate = (rawDate) => {
     if (!rawDate) return null;
     if (rawDate instanceof Date) return isNaN(rawDate.getTime()) ? null : rawDate;

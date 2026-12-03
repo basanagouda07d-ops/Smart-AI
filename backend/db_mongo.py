@@ -35,8 +35,9 @@ def get_mongo_connection_uri() -> str:
     return os.getenv("MONGODB_URI", os.getenv("MONGO_URI", DEFAULT_MONGO_URI))
 
 def init_mongo(uri: Optional[str] = None) -> bool:
-    global _client, _db, _is_connected, _connection_error
+    global _client, _db, _is_connected, _connection_error, _last_connection_check
     target_uri = uri or get_mongo_connection_uri()
+    _last_connection_check = time.time()
     
     try:
         if _client:
@@ -75,14 +76,14 @@ def init_mongo(uri: Optional[str] = None) -> bool:
         _connection_error = str(e)
         _client = None
         _db = None
-        print(f"[MongoDB] Notice: Could not connect to MongoDB ({target_uri}): {_connection_error}. Operating with resilient fallback.")
+        print(f"[MongoDB] Notice: Could not connect to MongoDB ({target_uri}): {_connection_error}. MongoDB Direct mode is waiting for an active connection.")
         return False
 
 def is_mongo_connected() -> bool:
     global _is_connected, _last_connection_check
     now = time.time()
-    # Use a 60s cooldown when disconnected so failed TLS/network probes never stall auth requests
-    check_interval = 15 if _is_connected else 60
+    # Re-check every 15s when connected or 20s when disconnected so Atlas recovery takes effect automatically
+    check_interval = 15 if _is_connected else 20
     if now - _last_connection_check > check_interval:
         _last_connection_check = now
         if _client:
@@ -136,7 +137,7 @@ def get_db_status() -> Dict[str, Any]:
             "scans": total_scans
         },
         "last_error": _connection_error if not connected else None,
-        "fallback_active": not connected
+        "mongo_only": True
     }
 
 # ==========================================
@@ -319,7 +320,7 @@ def mongo_delete_scan(scan_id: str) -> Optional[str]:
         doc = db.scans.find_one({"id": scan_id})
         if not doc:
             return None
-        filename = doc.get("filename")
+        filename = doc.get("filename") or ""
         db.scans.delete_one({"id": scan_id})
         return filename
     except Exception as e:
@@ -494,114 +495,95 @@ def mongo_delete_feedback(feedback_id: str) -> bool:
         return False
 
 # ==========================================
-#  SYNC SQLITE TO MONGODB
+#  USER CREATE, LOGIN AUDIT & SUMMARY HELPERS
 # ==========================================
-def sync_sqlite_data_to_mongo(sqlite_db_path: str) -> Dict[str, int]:
-    """Syncs existing SQLite scans and users into MongoDB so no data is missed."""
-    import sqlite3
+def mongo_create_user(user_data: Dict[str, Any]) -> str:
+    """Atomically inserts a new user into MongoDB. Returns 'ok', 'duplicate', or 'error'."""
     db = get_db()
-    if db is None or not os.path.exists(sqlite_db_path):
-        return {"users_synced": 0, "scans_synced": 0}
-
-    users_synced = 0
-    scans_synced = 0
-
+    if db is None:
+        return "error"
     try:
-        conn = sqlite3.connect(sqlite_db_path)
-        conn.row_factory = sqlite3.Row
-        cursor = conn.cursor()
-
-        # Sync Users
-        cursor.execute("SELECT * FROM users")
-        for u in cursor.fetchall():
-            u_dict = {
-                "id": u["id"],
-                "full_name": u["full_name"],
-                "email": u["email"],
-                "password_hash": u["password_hash"],
-                "farm_name": u["farm_name"],
-                "acreage": u["acreage"],
-                "region": u["region"],
-                "role": u["role"],
-                "auth_provider": u["auth_provider"],
-                "created_at": u["created_at"]
-            }
-            db.users.update_one({"email": u_dict["email"]}, {"$set": u_dict}, upsert=True)
-            users_synced += 1
-
-        # Sync Scans
-        cursor.execute("SELECT * FROM scans")
-        for s in cursor.fetchall():
-            try:
-                probs = json.loads(s["probabilities"]) if s["probabilities"] else []
-            except Exception:
-                probs = []
-            s_dict = {
-                "id": s["id"],
-                "filename": s["filename"],
-                "image_url": s["image_url"],
-                "disease_id": s["disease_id"],
-                "disease_name": s["disease_name"],
-                "scientific_name": s["scientific_name"],
-                "severity": s["severity"],
-                "confidence": s["confidence"],
-                "foliar_coverage": s["foliar_coverage"],
-                "lesion_area": s["lesion_area"],
-                "chlorophyll_index": s["chlorophyll_index"],
-                "diagnostic_basis": s["diagnostic_basis"],
-                "probabilities": probs,
-                "inference_time_ms": s["inference_time_ms"],
-                "source": s["source"],
-                "location_tag": s["location_tag"],
-                "user_id": s["user_id"] if "user_id" in s.keys() else None,
-                "user_email": s["user_email"] if "user_email" in s.keys() else None,
-                "created_at": s["created_at"]
-            }
-            db.scans.update_one({"id": s_dict["id"]}, {"$set": s_dict}, upsert=True)
-            scans_synced += 1
-
-        # Sync Support Requests
-        try:
-            cursor.execute("SELECT * FROM support_requests")
-            for req in cursor.fetchall():
-                r_dict = {
-                    "id": req["id"],
-                    "full_name": req["full_name"],
-                    "email": req["email"],
-                    "phone": req["phone"],
-                    "farm_acreage": req["farm_acreage"],
-                    "message": req["message"],
-                    "status": req["status"],
-                    "created_at": req["created_at"]
-                }
-                db.support_requests.update_one({"id": r_dict["id"]}, {"$set": r_dict}, upsert=True)
-        except Exception:
-            pass
-
-        # Purge any legacy dummy seeded reviews and sync real Feedbacks & Reviews to MongoDB Compass collection
-        try:
-            db["Reviews"].delete_many({"id": {"$regex": "^fb_seed_"}})
-            db["feedbacks"].delete_many({"id": {"$regex": "^fb_seed_"}})
-            cursor.execute("SELECT * FROM feedbacks WHERE id NOT LIKE 'fb_seed_%'")
-            for fb in cursor.fetchall():
-                fb_dict = {
-                    "id": fb["id"],
-                    "user_name": fb["user_name"],
-                    "user_email": fb["user_email"],
-                    "rating": fb["rating"],
-                    "comment": fb["comment"],
-                    "role_or_farm": fb["role_or_farm"],
-                    "source": fb["source"],
-                    "created_at": fb["created_at"]
-                }
-                # Store in Compass collection 'Reviews' and 'feedbacks'
-                db["Reviews"].update_one({"id": fb_dict["id"]}, {"$set": fb_dict}, upsert=True)
-                db["feedbacks"].update_one({"id": fb_dict["id"]}, {"$set": fb_dict}, upsert=True)
-        except Exception as e:
-            print(f"[MongoDB] Error syncing reviews to Reviews collection: {e}")
-
-        conn.close()
+        user_doc = user_data.copy()
+        user_doc["updated_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        db.users.insert_one(user_doc)
+        return "ok"
+    except pymongo.errors.DuplicateKeyError:
+        return "duplicate"
     except Exception as e:
-        print(f"[MongoDB] Error during SQLite to MongoDB sync: {e}")
+        print(f"[MongoDB] Error creating user: {e}")
+        return "error"
 
-    return {"users_synced": users_synced, "scans_synced": scans_synced}
+def mongo_record_user_login(user_id: str, email: str, full_name: str, role: str) -> bool:
+    """Records a user login event in MongoDB user_logins collection for audit and admin reporting."""
+    db = get_db()
+    if db is None:
+        return False
+    try:
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        db.user_logins.insert_one({
+            "user_id": user_id,
+            "email": email.strip().lower(),
+            "full_name": full_name,
+            "role": role,
+            "login_time": now_str,
+            "created_at": now_str
+        })
+        return True
+    except Exception as e:
+        print(f"[MongoDB] Error recording user login: {e}")
+        return False
+
+def mongo_get_scan_counts_by_email() -> Dict[str, int]:
+    """Aggregates scan counts grouped by user_email directly in MongoDB."""
+    db = get_db()
+    if db is None:
+        return {}
+    try:
+        pipeline = [
+            {"$match": {"user_email": {"$ne": None}}},
+            {"$group": {"_id": "$user_email", "count": {"$sum": 1}}}
+        ]
+        return {doc["_id"]: doc["count"] for doc in db.scans.aggregate(pipeline) if doc.get("_id")}
+    except Exception as e:
+        print(f"[MongoDB] Error aggregating scan counts: {e}")
+        return {}
+
+def mongo_get_user_activity_summary() -> Dict[str, Any]:
+    """Fetches user registrations, login counts, and scan metrics directly from MongoDB."""
+    empty_summary = {
+        "total_registered": 0,
+        "unique_logged_in": 1,
+        "logins_today": 1,
+        "total_scans": 0,
+        "healthy_scans": 0,
+        "diseased_scans": 0,
+        "recent_users": []
+    }
+    db = get_db()
+    if db is None:
+        return empty_summary
+    try:
+        today_prefix = datetime.now().strftime("%Y-%m-%d")
+        total_registered = db.users.count_documents({})
+        unique_logged_in = len(db.user_logins.distinct("email"))
+        logins_today = db.user_logins.count_documents({"login_time": {"$regex": f"^{today_prefix}"}})
+        total_scans = db.scans.count_documents({})
+        healthy_scans = db.scans.count_documents({"disease_id": "healthy"})
+        recent_users = list(
+            db.users.find(
+                {},
+                {"_id": 0, "full_name": 1, "email": 1, "farm_name": 1, "role": 1, "created_at": 1}
+            ).sort("created_at", pymongo.DESCENDING).limit(8)
+        )
+        return {
+            "total_registered": total_registered,
+            "unique_logged_in": max(unique_logged_in, 1),
+            "logins_today": max(logins_today, 1),
+            "total_scans": total_scans,
+            "healthy_scans": healthy_scans,
+            "diseased_scans": max(0, total_scans - healthy_scans),
+            "recent_users": recent_users
+        }
+    except Exception as e:
+        print(f"[MongoDB] Error fetching activity summary: {e}")
+        return empty_summary

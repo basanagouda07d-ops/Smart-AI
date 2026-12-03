@@ -35,7 +35,7 @@ export default function Home() {
     },
     {
       q: 'Are my uploaded field photos stored safely?',
-      a: 'Yes. Every uploaded input image is stored on the dedicated backend server and cataloged in a local SQLite database, allowing you to track historical scan records, accuracy trends, and disease spread across your farm.'
+      a: 'Yes. Every uploaded input image is stored on the dedicated backend server and cataloged directly in our MongoDB database, allowing you to track historical scan records, accuracy trends, and disease spread across your farm.'
     },
     {
       q: 'Are the recommended treatments safe for organic export farming?',

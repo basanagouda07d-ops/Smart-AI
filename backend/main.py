@@ -14,7 +14,6 @@ import shutil
 import base64
 import hmac
 import hashlib
-import sqlite3
 import random
 import smtplib
 import email.utils
@@ -73,7 +72,6 @@ BASE_DIR = os.path.dirname(__file__)
 DATA_DIR = (os.getenv("DATA_DIR") or BASE_DIR).strip()
 UPLOADS_DIR = os.path.join(DATA_DIR, "uploads")
 MODELS_DIR = os.path.join(BASE_DIR, "models")
-DB_PATH = os.path.join(DATA_DIR, "agriai.db")
 
 os.makedirs(DATA_DIR, exist_ok=True)
 os.makedirs(UPLOADS_DIR, exist_ok=True)
@@ -159,136 +157,16 @@ def get_required_admin(authorization: Optional[str] = Header(None)):
     return user
 
 # ==========================================
-#  DATABASE INITIALIZATION & SEEDING
+#  MONGODB DATABASE INITIALIZATION & AUDIT
 # ==========================================
-def init_db():
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    
-    # Scans Table
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS scans (
-            id TEXT PRIMARY KEY,
-            filename TEXT NOT NULL,
-            image_url TEXT NOT NULL,
-            disease_id TEXT NOT NULL,
-            disease_name TEXT NOT NULL,
-            scientific_name TEXT,
-            severity TEXT,
-            confidence REAL,
-            foliar_coverage REAL,
-            lesion_area REAL,
-            chlorophyll_index REAL,
-            diagnostic_basis TEXT,
-            probabilities TEXT,
-            inference_time_ms INTEGER,
-            source TEXT,
-            location_tag TEXT,
-            user_id TEXT,
-            user_email TEXT,
-            created_at TEXT
-        )
-    ''')
-
-    # Users Table
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS users (
-            id TEXT PRIMARY KEY,
-            full_name TEXT NOT NULL,
-            email TEXT UNIQUE NOT NULL,
-            password_hash TEXT,
-            farm_name TEXT,
-            acreage TEXT,
-            region TEXT,
-            role TEXT DEFAULT 'Verified Gmail Grower',
-            auth_provider TEXT DEFAULT 'gmail_password',
-            created_at TEXT
-        )
-    ''')
-
-    # User Logins Tracking Table
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS user_logins (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id TEXT,
-            email TEXT NOT NULL,
-            full_name TEXT,
-            role TEXT,
-            login_time TEXT NOT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    ''')
-
-    # Agronomy Support & Engineering Inquiries Table
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS support_requests (
-            id TEXT PRIMARY KEY,
-            full_name TEXT NOT NULL,
-            email TEXT NOT NULL,
-            phone TEXT,
-            farm_acreage TEXT,
-            message TEXT NOT NULL,
-            status TEXT DEFAULT 'pending',
-            created_at TEXT NOT NULL
-        )
-    ''')
-
-    # Grower Reviews & Diagnostic Feedback Table
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS feedbacks (
-            id TEXT PRIMARY KEY,
-            user_name TEXT NOT NULL,
-            user_email TEXT,
-            rating INTEGER NOT NULL,
-            comment TEXT NOT NULL,
-            role_or_farm TEXT,
-            source TEXT DEFAULT 'home_page',
-            created_at TEXT NOT NULL
-        )
-    ''')
-
-    # Remove any legacy dummy/seeded reviews so only real user-submitted feedback is stored
-    cursor.execute("DELETE FROM feedbacks WHERE id LIKE 'fb_seed_%'")
-
-    # Ensure user_id and user_email columns exist in scans table
-    try:
-        cursor.execute("ALTER TABLE scans ADD COLUMN user_id TEXT")
-    except Exception:
-        pass
-    try:
-        cursor.execute("ALTER TABLE scans ADD COLUMN user_email TEXT")
-    except Exception:
-        pass
-
-    conn.commit()
-    conn.close()
-
-def record_user_login(user_id: str, email: str, full_name: str, role: str):
-    """Records a user login event into SQLite user_logins table for audit and admin reporting."""
-    try:
-        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        conn = sqlite3.connect(DB_PATH)
-        cursor = conn.cursor()
-        cursor.execute('''
-            INSERT INTO user_logins (user_id, email, full_name, role, login_time)
-            VALUES (?, ?, ?, ?, ?)
-        ''', (user_id, email.lower(), full_name, role, now_str))
-        conn.commit()
-        conn.close()
-    except Exception as e:
-        print(f"[Audit] Error recording user login: {e}")
-
-# Initialize database tables on startup (clean, real user data only - zero mock seeds)
-init_db()
-
-# Initialize MongoDB connection & synchronize existing SQLite records
 try:
     from db_mongo import (
         init_mongo, is_mongo_connected, get_db_status,
-        mongo_save_user, mongo_find_user_by_email, mongo_find_user_by_id, mongo_count_users,
+        mongo_save_user, mongo_create_user, mongo_find_user_by_email, mongo_find_user_by_id, mongo_count_users,
         mongo_get_all_users, mongo_update_user_password,
+        mongo_record_user_login, mongo_get_scan_counts_by_email, mongo_get_user_activity_summary,
         mongo_save_scan, mongo_get_all_scans, mongo_get_single_scan, mongo_delete_scan,
-        mongo_get_stats, sync_sqlite_data_to_mongo,
+        mongo_get_stats,
         mongo_save_support_request, mongo_get_all_support_requests,
         mongo_update_support_request_status, mongo_delete_support_request,
         mongo_save_feedback, mongo_get_all_feedbacks, mongo_delete_feedback
@@ -298,10 +176,30 @@ try:
         update_admin_password_in_file, get_admin_email
     )
     init_mongo()
-    if is_mongo_connected():
-        sync_sqlite_data_to_mongo(DB_PATH)
 except Exception as _e:
     print(f"[MongoDB] Setup error: {_e}")
+
+def require_mongo_db():
+    """Ensures MongoDB is actively connected before executing database operations."""
+    if is_mongo_connected():
+        return
+    status = get_db_status()
+    err = status.get("last_error") or "MongoDB connection unavailable."
+    if "TLSV1_ALERT_INTERNAL_ERROR" in err:
+        detail = (
+            "MongoDB Atlas rejected the TLS connection (TLSV1_ALERT_INTERNAL_ERROR). "
+            "Ensure your Atlas cluster is Active/Resumed (not Paused) and Network Access allows 0.0.0.0/0."
+        )
+    else:
+        detail = f"MongoDB database is not connected ({err}). Verify MONGODB_URI and Atlas Network Access."
+    raise HTTPException(status_code=503, detail=detail)
+
+def record_user_login(user_id: str, email: str, full_name: str, role: str):
+    """Records a user login event into MongoDB user_logins collection for audit and admin reporting."""
+    try:
+        mongo_record_user_login(user_id, email, full_name, role)
+    except Exception as e:
+        print(f"[Audit] Error recording user login: {e}")
 
 # ==========================================
 #  AUTH & DB PYDANTIC SCHEMAS
@@ -660,57 +558,8 @@ def send_login_notification_email(recipient_email: str, full_name: str, login_ti
         return False
 
 def get_user_activity_summary():
-    """Fetches total registered users count, logged in users count, recent registrations, and scans."""
-    try:
-        conn = sqlite3.connect(DB_PATH)
-        conn.row_factory = sqlite3.Row
-        cursor = conn.cursor()
-
-        # Total registered users
-        cursor.execute("SELECT COUNT(*) FROM users")
-        total_registered = cursor.fetchone()[0]
-
-        # Logged in unique users
-        cursor.execute("SELECT COUNT(DISTINCT email) FROM user_logins")
-        unique_logged_in = cursor.fetchone()[0]
-
-        # Logins today
-        cursor.execute("SELECT COUNT(*) FROM user_logins WHERE date(login_time) = date('now')")
-        logins_today = cursor.fetchone()[0]
-
-        # Total scans
-        cursor.execute("SELECT COUNT(*) FROM scans")
-        total_scans = cursor.fetchone()[0]
-
-        cursor.execute("SELECT COUNT(*) FROM scans WHERE disease_id = 'healthy'")
-        healthy_scans = cursor.fetchone()[0]
-
-        # Recent 8 registered users
-        cursor.execute("SELECT full_name, email, farm_name, role, created_at FROM users ORDER BY created_at DESC LIMIT 8")
-        recent_users = [dict(r) for r in cursor.fetchall()]
-
-        conn.close()
-
-        return {
-            "total_registered": total_registered,
-            "unique_logged_in": max(unique_logged_in, 1),
-            "logins_today": max(logins_today, 1),
-            "total_scans": total_scans,
-            "healthy_scans": healthy_scans,
-            "diseased_scans": max(0, total_scans - healthy_scans),
-            "recent_users": recent_users
-        }
-    except Exception as e:
-        print(f"[Admin Summary] Error fetching metrics: {e}")
-        return {
-            "total_registered": 0,
-            "unique_logged_in": 1,
-            "logins_today": 1,
-            "total_scans": 0,
-            "healthy_scans": 0,
-            "diseased_scans": 0,
-            "recent_users": []
-        }
+    """Fetches total registered users count, logged in users count, recent registrations, and scans from MongoDB."""
+    return mongo_get_user_activity_summary()
 
 def send_admin_login_report_email(admin_email: str, login_time: str) -> bool:
     """
@@ -1719,16 +1568,18 @@ def read_root(request: Request):
             scans = mongo_get_all_scans() or []
             user_count = mongo_count_users()
         else:
-            conn = sqlite3.connect(DB_PATH)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
-            cursor.execute("SELECT * FROM scans ORDER BY created_at DESC")
-            scans = [dict(r) for r in cursor.fetchall()]
-            cursor.execute("SELECT COUNT(*) FROM users")
-            user_count = cursor.fetchone()[0]
-            conn.close()
+            scans = []
+            user_count = 0
 
-        mongo_badge = '<span style="padding:4px 10px;border-radius:12px;background:#064e3b;color:#34d399;font-size:11px;font-weight:bold;border:1px solid #059669;">● MongoDB Connected</span>' if is_mongo else '<span style="padding:4px 10px;border-radius:12px;background:#451a03;color:#fbbf24;font-size:11px;font-weight:bold;border:1px solid #d97706;">○ MongoDB Ready (URI: localhost:27017 or Atlas)</span>'
+        mongo_err = db_stat.get("last_error") or ""
+        if "TLSV1_ALERT_INTERNAL_ERROR" in mongo_err:
+            mongo_hint = "Atlas TLS Rejected (Whitelist 0.0.0.0/0 &amp; Resume Cluster)"
+        elif mongo_err:
+            mongo_hint = "MongoDB Disconnected (Check MONGODB_URI &amp; Network)"
+        else:
+            mongo_hint = "MongoDB Disconnected"
+
+        mongo_badge = '<span style="padding:4px 10px;border-radius:12px;background:#064e3b;color:#34d399;font-size:11px;font-weight:bold;border:1px solid #059669;">● Direct MongoDB Connected</span>' if is_mongo else f'<span style="padding:4px 10px;border-radius:12px;background:#451a03;color:#fbbf24;font-size:11px;font-weight:bold;border:1px solid #d97706;">○ {mongo_hint}</span>'
 
         rows_html = ""
         if not scans:
@@ -1793,7 +1644,7 @@ def read_root(request: Request):
                                 {mongo_badge}
                             </div>
                             <h1 style="margin:0;font-size:26px;color:#fff;">AgriAI Onion Pathology Backend & Database</h1>
-                            <p style="margin:4px 0 0;color:#9ca3af;font-size:13px;">FastAPI + CNN Vision + JWT Auth + MongoDB & SQLite Resilient Persistence Engine</p>
+                            <p style="margin:4px 0 0;color:#9ca3af;font-size:13px;">FastAPI + CNN Vision + JWT Auth + Direct MongoDB Persistence Engine</p>
                         </div>
                         <div style="display:flex;gap:10px;">
                             <a href="{FRONTEND_URL}" class="btn" target="_blank">Open Web App &rarr;</a>
@@ -1815,8 +1666,8 @@ def read_root(request: Request):
                             <div class="stat-lbl">Model Benchmark Accuracy</div>
                         </div>
                         <div class="stat-box">
-                            <div class="stat-val" style="font-size:18px;">{'MongoDB Active' if is_mongo else 'SQLite Active'}</div>
-                            <div class="stat-lbl">Database: {'MongoDB (' + str(db_stat["database"]) + ')' if is_mongo else 'SQLite (Ready for Mongo)'}</div>
+                            <div class="stat-val" style="font-size:18px;">{'MongoDB Direct Active' if is_mongo else 'MongoDB Disconnected'}</div>
+                            <div class="stat-lbl">Database: {'MongoDB (' + str(db_stat["database"]) + ')' if is_mongo else 'MongoDB Disconnected (Check Atlas IP 0.0.0.0/0 / URI)'}</div>
                         </div>
                     </div>
 
@@ -1856,7 +1707,7 @@ def read_root(request: Request):
         "total_scans": len(scans) if 'scans' in locals() else "Active in Database",
         "dataset_samples": meta.get('total_images') if meta else 4502,
         "jwt_auth_enabled": True,
-        "storage": "MongoDB + SQLite Resilient Fallback + /uploads",
+        "storage": "MongoDB Direct + /uploads",
         "mongodb": db_stat,
         "version": "4.1.0"
     }
@@ -1868,7 +1719,7 @@ def database_status():
 
 @app.post("/api/db/connect")
 def connect_database(payload: MongoConnectSchema):
-    """Dynamically connects to MongoDB URI (Atlas or Local), updates .env, and syncs existing records."""
+    """Dynamically connects to MongoDB URI (Atlas or Local) and updates .env."""
     new_uri = payload.uri.strip()
     if not new_uri:
         raise HTTPException(status_code=400, detail="MongoDB URI cannot be empty.")
@@ -1881,11 +1732,9 @@ def connect_database(payload: MongoConnectSchema):
                 f.write(f"MONGODB_URI={new_uri}\nMONGODB_DB_NAME={payload.dbName or 'agriai_db'}\n")
         except Exception:
             pass
-        sync_res = sync_sqlite_data_to_mongo(DB_PATH)
         return {
             "success": True,
-            "message": "Connected to MongoDB successfully! All data synchronized.",
-            "synced": sync_res,
+            "message": "Connected to MongoDB successfully!",
             "status": get_db_status()
         }
     else:
@@ -1920,7 +1769,7 @@ def list_diseases():
     return list(DISEASES_DB.values())
 
 def _normalize_user_row(user_row: dict, default_role: str = "Verified Gmail Grower", default_provider: str = "gmail_password") -> dict:
-    """Safely normalize snake_case (SQLite) and camelCase (MongoDB) user fields without KeyError."""
+    """Safely normalize snake_case and camelCase MongoDB user fields without KeyError."""
     if not user_row:
         return {}
     full_name = user_row.get("full_name") or user_row.get("fullName") or "Valued Grower"
@@ -1955,51 +1804,24 @@ def register_user(data: RegisterSchema, background_tasks: BackgroundTasks):
     if not data.password or len(data.password) < 6:
         raise HTTPException(status_code=400, detail="Password must be at least 6 characters long.")
 
-    existing_user = None
-    if is_mongo_connected():
-        existing_user = mongo_find_user_by_email(clean_email)
+    require_mongo_db()
+    existing_user = mongo_find_user_by_email(clean_email)
+    if existing_user:
+        if existing_user.get("password_hash") == "GOOGLE_OAUTH_TOKEN":
+            raise HTTPException(
+                status_code=400,
+                detail=f"{clean_email} is already linked with Google Sign-In. Click 'Continue with Google' or use Forgot Password to set a password."
+            )
+        raise HTTPException(status_code=400, detail=f"User with {clean_email} is already registered. Please log in.")
 
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    try:
-        cursor = conn.cursor()
-        if not existing_user:
-            cursor.execute("SELECT * FROM users WHERE email = ?", (clean_email,))
-            row = cursor.fetchone()
-            if row:
-                existing_user = dict(row)
+    user_id = f"usr_jwt_{uuid.uuid4().hex[:8]}"
+    pwd_hash = hash_password(data.password)
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    farm_name = (data.farmName or "").strip() or "Grower Farm"
+    acreage = (data.acreage or "").strip() or "1 Acre"
+    region = (data.region or "").strip() or "Onion Cultivation Sector"
 
-        if existing_user:
-            if existing_user.get("password_hash") == "GOOGLE_OAUTH_TOKEN":
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"{clean_email} is already linked with Google Sign-In. Click 'Continue with Google' or use Forgot Password to set a password."
-                )
-            raise HTTPException(status_code=400, detail=f"User with {clean_email} is already registered. Please log in.")
-
-        user_id = f"usr_jwt_{uuid.uuid4().hex[:8]}"
-        pwd_hash = hash_password(data.password)
-        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        farm_name = (data.farmName or "").strip() or "Grower Farm"
-        acreage = (data.acreage or "").strip() or "1 Acre"
-        region = (data.region or "").strip() or "Onion Cultivation Sector"
-
-        try:
-            cursor.execute('''
-                INSERT INTO users (id, full_name, email, password_hash, farm_name, acreage, region, role, auth_provider, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ''', (
-                user_id, clean_name, clean_email, pwd_hash,
-                farm_name, acreage, region,
-                "Verified Gmail Grower", "gmail_password", now_str
-            ))
-            conn.commit()
-        except sqlite3.IntegrityError:
-            raise HTTPException(status_code=400, detail=f"User with {clean_email} is already registered. Please log in.")
-    finally:
-        conn.close()
-
-    mongo_save_user({
+    create_status = mongo_create_user({
         "id": user_id,
         "full_name": clean_name,
         "email": clean_email,
@@ -2011,6 +1833,10 @@ def register_user(data: RegisterSchema, background_tasks: BackgroundTasks):
         "auth_provider": "gmail_password",
         "created_at": now_str
     })
+    if create_status == "duplicate":
+        raise HTTPException(status_code=400, detail=f"User with {clean_email} is already registered. Please log in.")
+    if create_status != "ok":
+        raise HTTPException(status_code=503, detail="Failed to register user in MongoDB database.")
 
     background_tasks.add_task(send_welcome_registration_email, clean_email, clean_name)
 
@@ -2043,21 +1869,8 @@ def login_user(data: LoginSchema, background_tasks: BackgroundTasks):
     if not clean_email.endswith("@gmail.com"):
         raise HTTPException(status_code=400, detail="Authentication requires a valid Gmail account (@gmail.com).")
 
-    raw_user = None
-    if is_mongo_connected():
-        raw_user = mongo_find_user_by_email(clean_email)
-
-    if not raw_user:
-        conn = sqlite3.connect(DB_PATH)
-        conn.row_factory = sqlite3.Row
-        try:
-            cursor = conn.cursor()
-            cursor.execute("SELECT * FROM users WHERE email = ?", (clean_email,))
-            u = cursor.fetchone()
-            if u:
-                raw_user = dict(u)
-        finally:
-            conn.close()
+    require_mongo_db()
+    raw_user = mongo_find_user_by_email(clean_email)
 
     if not raw_user:
         raise HTTPException(status_code=404, detail=f"No account found for {clean_email}. Please register first.")
@@ -2109,55 +1922,31 @@ def google_auth(data: GoogleAuthSchema, background_tasks: BackgroundTasks):
     if not clean_email.endswith("@gmail.com"):
         raise HTTPException(status_code=400, detail="Google Authentication requires a valid @gmail.com address.")
 
-    raw_user = None
-    if is_mongo_connected():
-        raw_user = mongo_find_user_by_email(clean_email)
-
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
+    require_mongo_db()
+    raw_user = mongo_find_user_by_email(clean_email)
     is_new_user = False
-    try:
-        cursor = conn.cursor()
-        cursor.execute("SELECT * FROM users WHERE email = ?", (clean_email,))
-        u = cursor.fetchone()
 
-        if not u and not raw_user:
-            is_new_user = True
-            user_id = f"usr_goog_{uuid.uuid4().hex[:8]}"
-            now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            farm_name = (data.farmName or "").strip() or f"{clean_name.split(' ')[0]}'s Farm"
-            cursor.execute('''
-                INSERT INTO users (id, full_name, email, password_hash, farm_name, acreage, region, role, auth_provider, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ''', (
-                user_id, clean_name, clean_email, "GOOGLE_OAUTH_TOKEN",
-                farm_name, "5 Acres", "Verified Google Grower Sector",
-                "Verified Google Grower", "google", now_str
-            ))
-            conn.commit()
-            cursor.execute("SELECT * FROM users WHERE id = ?", (user_id,))
-            u = cursor.fetchone()
-            raw_user = dict(u)
-        elif u and not raw_user:
-            raw_user = dict(u)
-        elif raw_user and not u:
-            norm = _normalize_user_row(raw_user, default_role="Verified Google Grower", default_provider="google")
-            try:
-                cursor.execute('''
-                    INSERT OR IGNORE INTO users (id, full_name, email, password_hash, farm_name, acreage, region, role, auth_provider, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ''', (
-                    norm["id"], norm["full_name"], norm["email"], norm["password_hash"] or "GOOGLE_OAUTH_TOKEN",
-                    norm["farm_name"], norm["acreage"], norm["region"], norm["role"], norm["auth_provider"], norm["created_at"]
-                ))
-                conn.commit()
-            except Exception:
-                pass
-    finally:
-        conn.close()
+    if not raw_user:
+        is_new_user = True
+        user_id = f"usr_goog_{uuid.uuid4().hex[:8]}"
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        farm_name = (data.farmName or "").strip() or f"{clean_name.split(' ')[0]}'s Farm"
+        raw_user = {
+            "id": user_id,
+            "full_name": clean_name,
+            "email": clean_email,
+            "password_hash": "GOOGLE_OAUTH_TOKEN",
+            "farm_name": farm_name,
+            "acreage": "5 Acres",
+            "region": "Verified Google Grower Sector",
+            "role": "Verified Google Grower",
+            "auth_provider": "google",
+            "created_at": now_str
+        }
 
     user_row = _normalize_user_row(raw_user, default_role="Verified Google Grower", default_provider="google")
-    mongo_save_user(user_row)
+    if not mongo_save_user(user_row):
+        raise HTTPException(status_code=503, detail="Failed to persist Google user profile in MongoDB.")
     record_user_login(user_row["id"], clean_email, user_row["full_name"], user_row["role"])
 
     if is_new_user:
@@ -2199,20 +1988,9 @@ def get_me(user_payload: dict = Depends(get_required_user)):
         if perm_admin:
             raw_user = perm_admin
 
-    if not raw_user and is_mongo_connected():
-        raw_user = mongo_find_user_by_id(user_id)
-
     if not raw_user:
-        conn = sqlite3.connect(DB_PATH)
-        conn.row_factory = sqlite3.Row
-        try:
-            cursor = conn.cursor()
-            cursor.execute("SELECT * FROM users WHERE id = ?", (user_id,))
-            u = cursor.fetchone()
-            if u:
-                raw_user = dict(u)
-        finally:
-            conn.close()
+        require_mongo_db()
+        raw_user = mongo_find_user_by_id(user_id)
 
     if not raw_user:
         raise HTTPException(status_code=404, detail="User account not found")
@@ -2258,26 +2036,10 @@ def admin_login(data: AdminLoginSchema, background_tasks: BackgroundTasks):
         "created_at": perm_admin.get("created_at", "2026-01-01 00:00:00")
     }
 
-    # Persist / sync to MongoDB Atlas and SQLite
-    mongo_save_user(user_row)
-    try:
-        conn = sqlite3.connect(DB_PATH)
-        cursor = conn.cursor()
-        cursor.execute('''
-            INSERT OR REPLACE INTO users (id, full_name, email, password_hash, farm_name, acreage, region, role, auth_provider, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ''', (
-            user_row["id"], user_row["full_name"], user_row["email"],
-            user_row["password_hash"], user_row["farm_name"], user_row["acreage"],
-            user_row["region"], user_row["role"], user_row["auth_provider"], user_row["created_at"]
-        ))
-        conn.commit()
-        conn.close()
-    except Exception:
-        pass
-
-    # Record administrator login in activity table
-    record_user_login(user_row["id"], clean_email, user_row["full_name"], "Administrator")
+    # Persist / sync to MongoDB if connected
+    if is_mongo_connected():
+        mongo_save_user(user_row)
+        record_user_login(user_row["id"], clean_email, user_row["full_name"], "Administrator")
 
     # Issue Admin JWT Token with role="Administrator"
     jwt_claims = {
@@ -2313,7 +2075,7 @@ def request_password_reset_otp(data: ForgotPasswordRequestSchema):
     if not clean_email.endswith("@gmail.com"):
         raise HTTPException(status_code=400, detail="Password recovery requires a valid registered Gmail address (@gmail.com).")
 
-    # 1. Verify that user exists (in Admin registry, MongoDB, or SQLite)
+    # 1. Verify that user exists (in Admin registry or MongoDB)
     user_exists = False
     user_name = "Grower"
 
@@ -2324,25 +2086,12 @@ def request_password_reset_otp(data: ForgotPasswordRequestSchema):
         user_name = admin_profile.get("full_name", "System Administrator")
 
     # Check MongoDB
-    if not user_exists and is_mongo_connected():
+    if not user_exists:
+        require_mongo_db()
         m_user = mongo_find_user_by_email(clean_email)
         if m_user:
             user_exists = True
             user_name = m_user.get("full_name") or m_user.get("fullName", "Grower")
-
-    # Check SQLite
-    if not user_exists:
-        try:
-            conn = sqlite3.connect(DB_PATH)
-            cursor = conn.cursor()
-            cursor.execute("SELECT full_name FROM users WHERE email = ?", (clean_email,))
-            sq_user = cursor.fetchone()
-            conn.close()
-            if sq_user:
-                user_exists = True
-                user_name = sq_user[0] or "Grower"
-        except Exception as e:
-            print(f"[SQLite] Error checking user: {e}")
 
     if not user_exists:
         raise HTTPException(status_code=404, detail=f"No registered account found with Gmail: {clean_email}. Please check your spelling or register.")
@@ -2427,24 +2176,17 @@ def reset_user_password(data: ForgotPasswordResetSchema):
 
     new_hash = hash_password(new_pwd)
 
-    # 1. Update SQLite
-    try:
-        conn = sqlite3.connect(DB_PATH)
-        cursor = conn.cursor()
-        cursor.execute("UPDATE users SET password_hash = ? WHERE email = ?", (new_hash, clean_email))
-        conn.commit()
-        conn.close()
-    except Exception as e:
-        print(f"[SQLite] Error updating password: {e}")
-
-    # 2. Update MongoDB
-    if is_mongo_connected():
-        mongo_update_user_password(clean_email, new_hash)
-
-    # 3. Update Admin File if this is an administrator
+    # 1. Update Admin File if this is an administrator
     admin_profile = get_permanent_admin_by_email(clean_email)
     if admin_profile:
         update_admin_password_in_file(new_pwd)
+        if is_mongo_connected():
+            mongo_update_user_password(clean_email, new_hash)
+    else:
+        # 2. Update user password directly in MongoDB
+        require_mongo_db()
+        if not mongo_update_user_password(clean_email, new_hash):
+            raise HTTPException(status_code=404, detail="User account not found in MongoDB.")
 
     # Clear OTP record
     del OTP_STORE[clean_email]
@@ -2456,52 +2198,10 @@ def reset_user_password(data: ForgotPasswordResetSchema):
 
 @app.get("/api/admin/users")
 def get_all_registered_users(admin: dict = Depends(get_required_admin)):
-    """Protected admin endpoint to retrieve all registered growers and system users."""
-    users_list = []
-    
-    # 1. Try MongoDB Atlas
-    if is_mongo_connected():
-        users_list = mongo_get_all_users() or []
-
-    # 2. Fallback to SQLite if MongoDB not connected or empty
-    if not users_list:
-        conn = sqlite3.connect(DB_PATH)
-        conn.row_factory = sqlite3.Row
-        cursor = conn.cursor()
-        cursor.execute("SELECT id, full_name, email, farm_name, acreage, region, role, auth_provider, created_at FROM users ORDER BY created_at DESC")
-        rows = cursor.fetchall()
-        conn.close()
-        for r in rows:
-            users_list.append({
-                "id": r["id"],
-                "fullName": r["full_name"],
-                "email": r["email"],
-                "farmName": r["farm_name"] or "Grower Farm",
-                "acreage": r["acreage"] or "1 Acre",
-                "region": r["region"] or "Onion Cultivation Sector",
-                "role": r["role"] or "Verified Gmail Grower",
-                "authProvider": r["auth_provider"] or "gmail_password",
-                "createdAt": r["created_at"]
-            })
-
-    # Enrich users with scan counts
-    scan_counts = {}
-    if is_mongo_connected():
-        scans = mongo_get_all_scans() or []
-        for s in scans:
-            em = s.get("user_email")
-            if em:
-                scan_counts[em] = scan_counts.get(em, 0) + 1
-    else:
-        try:
-            conn = sqlite3.connect(DB_PATH)
-            cursor = conn.cursor()
-            cursor.execute("SELECT user_email, count(*) FROM scans WHERE user_email IS NOT NULL GROUP BY user_email")
-            for em, count in cursor.fetchall():
-                scan_counts[em] = count
-            conn.close()
-        except Exception:
-            pass
+    """Protected admin endpoint to retrieve all registered growers and system users from MongoDB."""
+    require_mongo_db()
+    users_list = mongo_get_all_users() or []
+    scan_counts = mongo_get_scan_counts_by_email()
 
     for u in users_list:
         u["scanCount"] = scan_counts.get(u.get("email"), 0)
@@ -2519,7 +2219,7 @@ def get_all_registered_users(admin: dict = Depends(get_required_admin)):
 def submit_support_request(data: SupportRequestSchema, background_tasks: BackgroundTasks):
     """
     Public endpoint: receives inquiries from growers/researchers via the About & Contact page,
-    stores them persistently in SQLite and MongoDB, and triggers immediate admin email alerts.
+    stores them persistently in MongoDB, and triggers immediate admin email alerts.
     """
     clean_name = data.fullName.strip()
     clean_email = data.email.strip().lower()
@@ -2530,22 +2230,9 @@ def submit_support_request(data: SupportRequestSchema, background_tasks: Backgro
     if not clean_name or not clean_email or not clean_msg:
         raise HTTPException(status_code=400, detail="Name, email, and inquiry message are required fields.")
 
+    require_mongo_db()
     req_id = f"sup_{uuid.uuid4().hex[:10]}"
     created_at_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-
-    # Store in SQLite
-    try:
-        conn = sqlite3.connect(DB_PATH)
-        cursor = conn.cursor()
-        cursor.execute('''
-            INSERT INTO support_requests (id, full_name, email, phone, farm_acreage, message, status, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        ''', (req_id, clean_name, clean_email, clean_phone, clean_acreage, clean_msg, "pending", created_at_str))
-        conn.commit()
-        conn.close()
-    except Exception as e:
-        print(f"[SQLite] Error saving support request: {e}")
-        raise HTTPException(status_code=500, detail="Failed to record support inquiry.")
 
     req_record = {
         "id": req_id,
@@ -2558,9 +2245,8 @@ def submit_support_request(data: SupportRequestSchema, background_tasks: Backgro
         "created_at": created_at_str
     }
 
-    # Mirror to MongoDB
-    if is_mongo_connected():
-        mongo_save_support_request(req_record)
+    if not mongo_save_support_request(req_record):
+        raise HTTPException(status_code=503, detail="Failed to record support inquiry in MongoDB.")
 
     # Dispatch email notification to system admin in background
     background_tasks.add_task(send_support_request_admin_notification, req_record)
@@ -2577,46 +2263,20 @@ def get_admin_support_requests(admin: dict = Depends(get_required_admin)):
     Protected admin endpoint: returns all submitted agronomic and technical support inquiries,
     with breakdown counts (total, pending, resolved).
     """
+    require_mongo_db()
     requests_list = []
-
-    # 1. Try MongoDB
-    if is_mongo_connected():
-        m_reqs = mongo_get_all_support_requests()
-        if m_reqs is not None and len(m_reqs) > 0:
-            for r in m_reqs:
-                requests_list.append({
-                    "id": r.get("id"),
-                    "fullName": r.get("full_name") or r.get("fullName", "Grower"),
-                    "email": r.get("email"),
-                    "phone": r.get("phone", ""),
-                    "farmAcreage": r.get("farm_acreage") or r.get("farmAcreage", ""),
-                    "message": r.get("message", ""),
-                    "status": r.get("status", "pending"),
-                    "createdAt": r.get("created_at") or r.get("createdAt", "")
-                })
-
-    # 2. Fallback to SQLite
-    if not requests_list:
-        try:
-            conn = sqlite3.connect(DB_PATH)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
-            cursor.execute("SELECT * FROM support_requests ORDER BY created_at DESC")
-            rows = cursor.fetchall()
-            conn.close()
-            for r in rows:
-                requests_list.append({
-                    "id": r["id"],
-                    "fullName": r["full_name"],
-                    "email": r["email"],
-                    "phone": r["phone"] or "",
-                    "farmAcreage": r["farm_acreage"] or "",
-                    "message": r["message"],
-                    "status": r["status"] or "pending",
-                    "createdAt": r["created_at"]
-                })
-        except Exception as e:
-            print(f"[SQLite] Error querying support requests: {e}")
+    m_reqs = mongo_get_all_support_requests() or []
+    for r in m_reqs:
+        requests_list.append({
+            "id": r.get("id"),
+            "fullName": r.get("full_name") or r.get("fullName", "Grower"),
+            "email": r.get("email"),
+            "phone": r.get("phone", ""),
+            "farmAcreage": r.get("farm_acreage") or r.get("farmAcreage", ""),
+            "message": r.get("message", ""),
+            "status": r.get("status", "pending"),
+            "createdAt": r.get("created_at") or r.get("createdAt", "")
+        })
 
     pending_count = sum(1 for r in requests_list if r["status"] == "pending")
     resolved_count = sum(1 for r in requests_list if r["status"] == "resolved")
@@ -2638,19 +2298,8 @@ def update_support_request_status(req_id: str, data: UpdateSupportStatusSchema, 
     if new_status not in ["pending", "resolved", "in_progress"]:
         raise HTTPException(status_code=400, detail="Invalid status. Must be pending, in_progress, or resolved.")
 
-    # Update SQLite
-    try:
-        conn = sqlite3.connect(DB_PATH)
-        cursor = conn.cursor()
-        cursor.execute("UPDATE support_requests SET status = ? WHERE id = ?", (new_status, req_id))
-        conn.commit()
-        conn.close()
-    except Exception as e:
-        print(f"[SQLite] Error updating support status: {e}")
-
-    # Update MongoDB
-    if is_mongo_connected():
-        mongo_update_support_request_status(req_id, new_status)
+    require_mongo_db()
+    mongo_update_support_request_status(req_id, new_status)
 
     return {
         "success": True,
@@ -2664,19 +2313,8 @@ def delete_support_request(req_id: str, admin: dict = Depends(get_required_admin
     """
     Protected admin endpoint: delete a support inquiry record.
     """
-    # Delete SQLite
-    try:
-        conn = sqlite3.connect(DB_PATH)
-        cursor = conn.cursor()
-        cursor.execute("DELETE FROM support_requests WHERE id = ?", (req_id,))
-        conn.commit()
-        conn.close()
-    except Exception as e:
-        print(f"[SQLite] Error deleting support request: {e}")
-
-    # Delete MongoDB
-    if is_mongo_connected():
-        mongo_delete_support_request(req_id)
+    require_mongo_db()
+    mongo_delete_support_request(req_id)
 
     return {
         "success": True,
@@ -2700,6 +2338,7 @@ def submit_feedback(data: FeedbackCreateSchema, background_tasks: BackgroundTask
     if not clean_name or not clean_comment:
         raise HTTPException(status_code=400, detail="Name and feedback review comments are required.")
 
+    require_mongo_db()
     fb_id = f"fb_{uuid.uuid4().hex[:10]}"
     created_at_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
@@ -2714,25 +2353,8 @@ def submit_feedback(data: FeedbackCreateSchema, background_tasks: BackgroundTask
         "created_at": created_at_str
     }
 
-    try:
-        conn = sqlite3.connect(DB_PATH)
-        cursor = conn.cursor()
-        cursor.execute('''
-            INSERT INTO feedbacks (id, user_name, user_email, rating, comment, role_or_farm, source, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        ''', (
-            fb_record["id"], fb_record["user_name"], fb_record["user_email"],
-            fb_record["rating"], fb_record["comment"], fb_record["role_or_farm"],
-            fb_record["source"], fb_record["created_at"]
-        ))
-        conn.commit()
-        conn.close()
-    except Exception as e:
-        print(f"[SQLite] Error saving feedback: {e}")
-        raise HTTPException(status_code=500, detail="Failed to record review.")
-
-    if is_mongo_connected():
-        mongo_save_feedback(fb_record)
+    if not mongo_save_feedback(fb_record):
+        raise HTTPException(status_code=503, detail="Failed to record review in MongoDB.")
 
     # Dispatch email notification to system admin in background
     background_tasks.add_task(send_feedback_admin_notification, fb_record)
@@ -2749,47 +2371,24 @@ def get_feedbacks():
     Public endpoint: retrieves all grower reviews with summary metrics
     (average rating, total reviews, rating distribution) for display on Home page and Reviews section.
     """
+    require_mongo_db()
     feedbacks_list = []
 
-    if is_mongo_connected():
-        m_fbs = mongo_get_all_feedbacks()
-        if m_fbs is not None and len(m_fbs) > 0:
-            for f in m_fbs:
-                fid = f.get("id") or ""
-                if str(fid).startswith("fb_seed_"):
-                    continue
-                feedbacks_list.append({
-                    "id": fid,
-                    "userName": f.get("user_name") or f.get("userName", "Anonymous Grower"),
-                    "userEmail": f.get("user_email") or f.get("userEmail", ""),
-                    "rating": int(f.get("rating", 5)),
-                    "comment": f.get("comment", ""),
-                    "roleOrFarm": f.get("role_or_farm") or f.get("roleOrFarm", "Grower"),
-                    "source": f.get("source", "home_page"),
-                    "createdAt": f.get("created_at") or f.get("createdAt", "")
-                })
-
-    if not feedbacks_list:
-        try:
-            conn = sqlite3.connect(DB_PATH)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
-            cursor.execute("SELECT * FROM feedbacks WHERE id NOT LIKE 'fb_seed_%' ORDER BY created_at DESC")
-            rows = cursor.fetchall()
-            conn.close()
-            for r in rows:
-                feedbacks_list.append({
-                    "id": r["id"],
-                    "userName": r["user_name"],
-                    "userEmail": r["user_email"] or "",
-                    "rating": int(r["rating"]),
-                    "comment": r["comment"],
-                    "roleOrFarm": r["role_or_farm"] or "Verified Grower",
-                    "source": r["source"] or "home_page",
-                    "createdAt": r["created_at"]
-                })
-        except Exception as e:
-            print(f"[SQLite] Error reading feedbacks: {e}")
+    m_fbs = mongo_get_all_feedbacks() or []
+    for f in m_fbs:
+        fid = f.get("id") or ""
+        if str(fid).startswith("fb_seed_"):
+            continue
+        feedbacks_list.append({
+            "id": fid,
+            "userName": f.get("user_name") or f.get("userName", "Anonymous Grower"),
+            "userEmail": f.get("user_email") or f.get("userEmail", ""),
+            "rating": int(f.get("rating", 5)),
+            "comment": f.get("comment", ""),
+            "roleOrFarm": f.get("role_or_farm") or f.get("roleOrFarm", "Grower"),
+            "source": f.get("source", "home_page"),
+            "createdAt": f.get("created_at") or f.get("createdAt", "")
+        })
 
     total = len(feedbacks_list)
     avg_rating = round(sum(f["rating"] for f in feedbacks_list) / total, 1) if total > 0 else 0.0
@@ -2813,17 +2412,8 @@ def delete_feedback(feedback_id: str, admin: dict = Depends(get_required_admin))
     """
     Protected admin endpoint: delete a feedback or spam review.
     """
-    try:
-        conn = sqlite3.connect(DB_PATH)
-        cursor = conn.cursor()
-        cursor.execute("DELETE FROM feedbacks WHERE id = ?", (feedback_id,))
-        conn.commit()
-        conn.close()
-    except Exception as e:
-        print(f"[SQLite] Error deleting feedback: {e}")
-
-    if is_mongo_connected():
-        mongo_delete_feedback(feedback_id)
+    require_mongo_db()
+    mongo_delete_feedback(feedback_id)
 
     return {
         "success": True,
@@ -2988,44 +2578,9 @@ async def predict_disease(
     u_id = user_payload.get("sub") if user_payload else None
     u_email = user_payload.get("email") if user_payload else None
 
-    # Store scan record in SQLite Database
-    try:
-        conn = sqlite3.connect(DB_PATH)
-        cursor = conn.cursor()
-        cursor.execute('''
-            INSERT INTO scans (
-                id, filename, image_url, disease_id, disease_name, scientific_name,
-                severity, confidence, foliar_coverage, lesion_area, chlorophyll_index,
-                diagnostic_basis, probabilities, inference_time_ms, source, location_tag, user_id, user_email, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ''', (
-            scan_id,
-            saved_filename,
-            image_url,
-            top_class["id"],
-            matched_meta["name"],
-            matched_meta["scientificName"],
-            matched_meta["severity"],
-            confidence_val,
-            foliar_stats["foliar_coverage"],
-            foliar_stats["lesion_area"],
-            foliar_stats["chlorophyll_pct"],
-            f"Inferred via {diagnostic_source} from {foliar_stats['valid_foliage_pixels']} foliar pixels",
-            json.dumps(probabilities),
-            max(45, inference_time),
-            diagnostic_source,
-            location_tag,
-            u_id,
-            u_email,
-            created_at_str
-        ))
-        conn.commit()
-        conn.close()
-    except Exception as e:
-        print(f"Error persisting scan to database: {e}")
-
-    # Mirror scan to MongoDB
-    mongo_save_scan({
+    # Persist scan record directly to MongoDB
+    require_mongo_db()
+    saved = mongo_save_scan({
         "id": scan_id,
         "filename": saved_filename,
         "image_url": image_url,
@@ -3046,6 +2601,8 @@ async def predict_disease(
         "user_email": u_email,
         "created_at": created_at_str
     })
+    if not saved:
+        raise HTTPException(status_code=503, detail="Failed to store scan record in MongoDB.")
 
     return {
         "id": scan_id,
@@ -3074,115 +2631,24 @@ async def predict_disease(
 
 @app.get("/api/scans")
 def get_all_scans(user_payload: Optional[dict] = Depends(get_optional_user)):
-    # Query MongoDB if active
-    if is_mongo_connected():
-        m_scans = mongo_get_all_scans()
-        if m_scans is not None:
-            return m_scans
-
-    # Fallback to SQLite
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM scans ORDER BY created_at DESC")
-    rows = cursor.fetchall()
-    conn.close()
-
-    scans = []
-    for r in rows:
-        try:
-            probs = json.loads(r["probabilities"])
-        except Exception:
-            probs = []
-        scans.append({
-            "id": r["id"],
-            "diseaseId": r["disease_id"],
-            "diseaseName": r["disease_name"],
-            "scientificName": r["scientific_name"],
-            "severity": r["severity"],
-            "confidence": r["confidence"],
-            "foliarCoverage": r["foliar_coverage"],
-            "lesionArea": r["lesion_area"],
-            "chlorophyllIndex": r["chlorophyll_index"],
-            "image": r["image_url"],
-            "location": r["location_tag"] or "Field Sector A",
-            "timestamp": r["created_at"],
-            "diagnosticBasis": r["diagnostic_basis"],
-            "probabilities": probs,
-            "inferenceTimeMs": r["inference_time_ms"],
-            "source": r["source"],
-            "userId": r["user_id"] if "user_id" in r.keys() else None,
-            "userEmail": r["user_email"] if "user_email" in r.keys() else None
-        })
-    return scans
+    require_mongo_db()
+    return mongo_get_all_scans() or []
 
 @app.get("/api/scans/{scan_id}")
 def get_single_scan(scan_id: str):
-    # Query MongoDB if active
-    if is_mongo_connected():
-        m_scan = mongo_get_single_scan(scan_id)
-        if m_scan:
-            return m_scan
-
-    # Fallback to SQLite
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM scans WHERE id = ?", (scan_id,))
-    row = cursor.fetchone()
-    conn.close()
-
-    if not row:
+    require_mongo_db()
+    m_scan = mongo_get_single_scan(scan_id)
+    if not m_scan:
         raise HTTPException(status_code=404, detail="Scan not found")
-
-    try:
-        probs = json.loads(row["probabilities"])
-    except Exception:
-        probs = []
-
-    return {
-        "id": row["id"],
-        "diseaseId": row["disease_id"],
-        "diseaseName": row["disease_name"],
-        "scientificName": row["scientific_name"],
-        "severity": row["severity"],
-        "confidence": row["confidence"],
-        "foliarCoverage": row["foliar_coverage"],
-        "lesionArea": row["lesion_area"],
-        "chlorophyllIndex": row["chlorophyll_index"],
-        "image": row["image_url"],
-        "location": row["location_tag"] or "Field Sector A",
-        "timestamp": row["created_at"],
-        "diagnosticBasis": row["diagnostic_basis"],
-        "probabilities": probs,
-        "inferenceTimeMs": row["inference_time_ms"],
-        "source": row["source"]
-    }
+    return m_scan
 
 @app.delete("/api/scans/{scan_id}")
 def delete_scan(scan_id: str, user_payload: Optional[dict] = Depends(get_optional_user)):
-    # Delete from MongoDB if active
-    mongo_fn = None
-    if is_mongo_connected():
-        mongo_fn = mongo_delete_scan(scan_id)
-
-    # Delete from SQLite
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    cursor.execute("SELECT filename FROM scans WHERE id = ?", (scan_id,))
-    row = cursor.fetchone()
-
-    filename = None
-    if row:
-        filename = row[0]
-        cursor.execute("DELETE FROM scans WHERE id = ?", (scan_id,))
-    conn.commit()
-    conn.close()
-
-    if not row and not mongo_fn:
+    require_mongo_db()
+    target_file = mongo_delete_scan(scan_id)
+    if target_file is None:
         raise HTTPException(status_code=404, detail="Scan not found")
 
-    target_file = filename or mongo_fn
     if target_file:
         file_path = os.path.join(UPLOADS_DIR, target_file)
         if os.path.exists(file_path):
@@ -3195,90 +2661,24 @@ def delete_scan(scan_id: str, user_payload: Optional[dict] = Depends(get_optiona
 
 @app.get("/api/stats")
 def get_stats():
-    # Query MongoDB if active
-    if is_mongo_connected():
-        m_stats = mongo_get_stats()
-        if m_stats is not None:
-            return m_stats
-
-    # Fallback to SQLite
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM scans ORDER BY created_at DESC")
-    rows = cursor.fetchall()
-    conn.close()
-
-    total_scans = len(rows)
-    if total_scans == 0:
-        return {
-            "totalScans": 0,
-            "healthyCount": 0,
-            "activeAlerts": 0,
-            "healthyRatio": "0.0",
-            "avgAccuracy": "0.0",
-            "diseaseDistribution": [],
-            "recentScans": []
-        }
-
-    healthy_count = sum(1 for r in rows if r["disease_id"] == "healthy")
-    active_alerts = total_scans - healthy_count
-    healthy_ratio = round((healthy_count / total_scans) * 100, 1)
-    avg_accuracy = round(sum(float(r["confidence"] or 0) for r in rows) / total_scans, 1)
-
-    dist_map = {}
-    for r in rows:
-        d_name = r["disease_name"]
-        dist_map[d_name] = dist_map.get(d_name, 0) + 1
-
-    dist_colors = {
-        "Healthy Onion Crop": "#10b981",
-        "Purple Blotch": "#a855f7",
-        "Stemphylium Leaf Blight": "#f59e0b",
-        "Iris Yellow Spot Virus (IYSV)": "#ef4444",
-        "Early Blight": "#f97316",
-        "Downy Mildew": "#06b6d4"
-    }
-
-    disease_distribution = [
-        {
-            "name": name,
-            "value": count,
-            "color": dist_colors.get(name, "#10b981")
-        }
-        for name, count in dist_map.items()
-    ]
-
-    recent_scans = []
-    for r in rows[:5]:
-        recent_scans.append({
-            "id": r["id"],
-            "diseaseName": r["disease_name"],
-            "severity": r["severity"],
-            "confidence": r["confidence"],
-            "image": r["image_url"],
-            "timestamp": r["created_at"]
-        })
-
-    return {
-        "totalScans": total_scans,
-        "healthyCount": healthy_count,
-        "activeAlerts": active_alerts,
-        "healthyRatio": str(healthy_ratio),
-        "avgAccuracy": str(avg_accuracy),
-        "diseaseDistribution": disease_distribution,
-        "recentScans": recent_scans
-    }
+    require_mongo_db()
+    m_stats = mongo_get_stats()
+    if m_stats is None:
+        raise HTTPException(status_code=503, detail="Failed to retrieve statistics from MongoDB.")
+    return m_stats
 
 
 @app.get("/health")
 def health_check():
     """Lightweight health check endpoint for cloud orchestrators and load balancers."""
+    db_stat = get_db_status()
     return {
         "status": "ok",
         "modelLoaded": keras_model is not None,
         "imagenetGatekeeperLoaded": imagenet_gap_model is not None,
-        "mongoConnected": is_mongo_connected()
+        "mongoConnected": db_stat["connected"],
+        "mongoDatabase": db_stat.get("database") if db_stat["connected"] else None,
+        "mongoError": db_stat.get("last_error"),
     }
 
 

@@ -41,7 +41,7 @@ with urllib.request.urlopen(img_url) as img_res:
 # 3. Check /api/scans
 with urllib.request.urlopen("http://127.0.0.1:8000/api/scans") as scans_res:
     scans = json.loads(scans_res.read())
-    print(f"\n3. Verified /api/scans endpoint: {len(scans)} record(s) currently stored in SQLite database.")
+    print(f"\n3. Verified /api/scans endpoint: {len(scans)} record(s) currently stored in MongoDB database.")
     print("  Latest record:", scans[0]["id"], "-", scans[0]["diseaseName"], f"({scans[0]['confidence']}%)")
 
 # 4. Check /api/stats

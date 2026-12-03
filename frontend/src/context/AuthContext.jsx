@@ -8,9 +8,9 @@ export function extractApiError(err, fallback = 'Authentication request failed.'
   if (!err) return fallback;
   if (!err.response) {
     if (err.code === 'ECONNABORTED') {
-      return 'Authentication server took too long to respond. Please try again.';
+      return 'Authentication server took too long to respond (waking up). Please click Sign In again.';
     }
-    return 'Unable to reach authentication server. Please ensure the backend API is running.';
+    return 'Unable to reach authentication server. Please wait a few seconds for the backend server to wake up or ensure it is running.';
   }
   const detail = err.response?.data?.detail;
   if (typeof detail === 'string' && detail.trim()) {

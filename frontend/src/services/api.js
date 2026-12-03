@@ -30,7 +30,7 @@ export function resolveBackendAssetUrl(assetPath, fallback = '/images/hero-onion
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 65000,
+  timeout: 75000,
   headers: {
     'Accept': 'application/json',
   }
@@ -50,21 +50,41 @@ apiClient.interceptors.request.use((config) => {
 });
 
 /**
+ * Retries transient network/cold-start errors (502/503/504, timeout, or CORS-blocked proxy wake-up)
+ * after pinging /health so sleeping Render containers have time to boot before failing auth.
+ */
+async function postWithWakeupRetry(url, payload, maxRetries = 2) {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const response = await apiClient.post(url, payload);
+      return response.data;
+    } catch (err) {
+      const status = err?.response?.status;
+      const isTransient = !err?.response || status >= 500 || err?.code === 'ECONNABORTED';
+      if (!isTransient || attempt === maxRetries) {
+        throw err;
+      }
+      if (API_BASE_URL) {
+        await fetch(`${API_BASE_URL}/health`, { mode: 'cors' }).catch(() => { });
+      }
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+    }
+  }
+}
+
+/**
  * Backend JWT Authentication Services
  */
 export async function authRegister(userData) {
-  const response = await apiClient.post('/api/auth/register', userData);
-  return response.data;
+  return postWithWakeupRetry('/api/auth/register', userData);
 }
 
 export async function authLogin(email, password) {
-  const response = await apiClient.post('/api/auth/login', { email, password });
-  return response.data;
+  return postWithWakeupRetry('/api/auth/login', { email, password });
 }
 
 export async function authAdminLogin(email, password) {
-  const response = await apiClient.post('/api/auth/admin/login', { email, password });
-  return response.data;
+  return postWithWakeupRetry('/api/auth/admin/login', { email, password });
 }
 
 export async function getAdminUsers() {
@@ -73,8 +93,7 @@ export async function getAdminUsers() {
 }
 
 export async function authGoogle(googlePayload) {
-  const response = await apiClient.post('/api/auth/google', googlePayload);
-  return response.data;
+  return postWithWakeupRetry('/api/auth/google', googlePayload);
 }
 
 export async function authGetMe() {
@@ -83,8 +102,7 @@ export async function authGetMe() {
 }
 
 export async function authRequestPasswordResetOtp(email) {
-  const response = await apiClient.post('/api/auth/forgot-password/request-otp', { email });
-  return response.data;
+  return postWithWakeupRetry('/api/auth/forgot-password/request-otp', { email });
 }
 
 export async function authVerifyPasswordResetOtp(email, otp) {
@@ -104,7 +122,7 @@ export async function authResetPassword(email, resetToken, newPassword) {
 /**
  * Predicts onion disease from an uploaded user input image.
  * The backend stores the image on disk, executes the deep learning model,
- * and saves the scan record to the SQLite database.
+ * and saves the scan record directly to the MongoDB database.
  */
 export async function detectOnionDisease(fileOrBlob) {
   const startTime = performance.now();
