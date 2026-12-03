@@ -115,12 +115,24 @@ export async function detectOnionDisease(fileOrBlob) {
   }
 
   // 1. Send to backend to enforce deep-learning crop gatekeeper, clarity check, and CNN inference
+  // Retry once on transient 5xx / timeout (common during cloud cold-start / container wake-up)
+  const postPredict = async () => apiClient.post('/api/predict', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+
   try {
-    const response = await apiClient.post('/api/predict', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
+    let response;
+    try {
+      response = await postPredict();
+    } catch (firstErr) {
+      const status = firstErr?.response?.status;
+      if (!status || status >= 500 || firstErr?.code === 'ECONNABORTED') {
+        await new Promise((res) => setTimeout(res, 2500));
+        response = await postPredict();
+      } else {
+        throw firstErr;
+      }
+    }
 
     if (response.data && response.data.isValidOnion === false) {
       return {

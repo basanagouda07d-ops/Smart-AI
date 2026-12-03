@@ -558,45 +558,69 @@ export default function DiseaseDetection() {
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-[#090303] border border-red-500/25 space-y-3 text-xs text-gray-300">
-                <h5 className="font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                  <Info className="w-4 h-4 text-red-400" />
-                  Strict Onion Foliage &amp; Clarity Standard:
-                </h5>
-                <p className="leading-relaxed">
-                  AgriAI only scans <strong>clear, sharp images of Allium cepa (onion) leaves or plants</strong>. Blurry, dark, low-resolution photos and non-onion subjects (vehicles, people, objects, screenshots, or other plants) are automatically rejected.
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 font-mono text-[11px] text-gray-400">
-                  <div>• Foliage detected: <span className="text-red-400 font-bold">{validationError.vegetationRatio}%</span></div>
-                  <div>• Onion Score: <span className="text-red-400 font-bold">{validationError.onionScore} / 100</span></div>
-                  <div>• Image Clarity: <span className="text-red-400 font-bold">{validationError.clarityScore ?? 0} / 100</span></div>
+              {validationError.rejectionType === 'server_error' ? (
+                <div className="p-4 rounded-2xl bg-[#090303] border border-red-500/25 space-y-2 text-xs text-gray-300">
+                  <h5 className="font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                    <Info className="w-4 h-4 text-red-400" />
+                    AI Server Connection / Wake-Up Notice:
+                  </h5>
+                  <p className="leading-relaxed">
+                    The AI inference backend is waking up from idle sleep or experienced a temporary server error. Wait a few seconds and click <strong>Retry Scan</strong> below.
+                  </p>
                 </div>
-              </div>
+              ) : (
+                <div className="p-4 rounded-2xl bg-[#090303] border border-red-500/25 space-y-3 text-xs text-gray-300">
+                  <h5 className="font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                    <Info className="w-4 h-4 text-red-400" />
+                    Strict Onion Foliage &amp; Clarity Standard:
+                  </h5>
+                  <p className="leading-relaxed">
+                    AgriAI only scans <strong>clear, sharp images of Allium cepa (onion) leaves or plants</strong>. Blurry, dark, low-resolution photos and non-onion subjects (vehicles, people, objects, screenshots, or other plants) are automatically rejected.
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 font-mono text-[11px] text-gray-400">
+                    <div>• Foliage detected: <span className="text-red-400 font-bold">{validationError.vegetationRatio}%</span></div>
+                    <div>• Onion Score: <span className="text-red-400 font-bold">{validationError.onionScore} / 100</span></div>
+                    <div>• Image Clarity: <span className="text-red-400 font-bold">{validationError.clarityScore ?? 0} / 100</span></div>
+                  </div>
+                </div>
+              )}
 
-              <div className="space-y-2">
-                <span className="text-xs font-bold text-white uppercase tracking-wide">
-                  How to take a valid onion leaf photo:
-                </span>
-                <ul className="space-y-1.5 text-xs text-gray-300">
-                  <li className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                    <span>Focus closely on infected or healthy tubular onion leaves.</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                    <span>Ensure good daytime field lighting without excessive shadows.</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                    <span>Avoid heavy background clutter (soil, hands, or machinery).</span>
-                  </li>
-                </ul>
-              </div>
+              {validationError.rejectionType !== 'server_error' && (
+                <div className="space-y-2">
+                  <span className="text-xs font-bold text-white uppercase tracking-wide">
+                    How to take a valid onion leaf photo:
+                  </span>
+                  <ul className="space-y-1.5 text-xs text-gray-300">
+                    <li className="flex items-center gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                      <span>Focus closely on infected or healthy tubular onion leaves.</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                      <span>Ensure good daytime field lighting without excessive shadows.</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                      <span>Avoid heavy background clutter (soil, hands, or machinery).</span>
+                    </li>
+                  </ul>
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
+                {validationError.rejectionType === 'server_error' && selectedImage && (
+                  <button
+                    onClick={() => startAnalysis(selectedImage)}
+                    className="glow-btn px-6 py-2.5 rounded-xl font-bold text-xs text-black"
+                  >
+                    Retry Scan
+                  </button>
+                )}
                 <button
                   onClick={resetAll}
-                  className="glow-btn px-6 py-2.5 rounded-xl font-bold text-xs text-black"
+                  className={validationError.rejectionType === 'server_error'
+                    ? 'px-6 py-2.5 rounded-xl font-bold text-xs bg-white/10 hover:bg-white/15 text-white border border-white/15 transition-colors'
+                    : 'glow-btn px-6 py-2.5 rounded-xl font-bold text-xs text-black'}
                 >
                   Upload Another Onion Photo
                 </button>

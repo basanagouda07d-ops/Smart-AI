@@ -25,7 +25,7 @@ from typing import Optional
 from dotenv import load_dotenv
 import numpy as np
 import cv2
-from PIL import Image
+from PIL import Image, ImageOps
 
 # Load environment variables from backend/.env and root .env
 _backend_dir = os.path.dirname(os.path.abspath(__file__))
@@ -1310,7 +1310,7 @@ def get_or_load_model():
         try:
             import tensorflow as tf
             from tensorflow.keras.applications.mobilenet_v2 import MobileNetV2
-            keras_model = tf.keras.models.load_model(MODEL_PATH)
+            keras_model = tf.keras.models.load_model(MODEL_PATH, compile=False)
             with open(CLASS_INFO_PATH, "r") as f:
                 model_meta = json.load(f)
             try:
@@ -1364,8 +1364,14 @@ def check_image_clarity(pil_img):
             "reason": f"Image resolution too low ({w}x{h} px). Please upload a clear, close-up photo (at least 120x120 px) of an onion plant or leaf."
         }
 
-    rgb = np.asarray(pil_img.convert("RGB"))
+    # Bound OpenCV buffer to <=960px long side so high-MP phone photos cannot OOM container memory
+    cv_pil = pil_img.convert("RGB")
+    if max(w, h) > 960:
+        cv_pil = cv_pil.copy()
+        cv_pil.thumbnail((960, 960), Image.Resampling.BILINEAR)
+    rgb = np.asarray(cv_pil)
     gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+    gh, gw = gray.shape
     mean_bright = float(np.mean(gray))
     contrast_std = float(np.std(gray))
 
@@ -1384,8 +1390,8 @@ def check_image_clarity(pil_img):
             "reason": "Image is washed out, blank, or overly bright to clearly see onion foliage. Please upload a clear photo."
         }
 
-    scale = 320.0 / max(min(h, w), 1)
-    norm_gray = cv2.resize(gray, (max(1, int(w * scale)), max(1, int(h * scale))), interpolation=cv2.INTER_AREA)
+    scale = 320.0 / max(min(gh, gw), 1)
+    norm_gray = cv2.resize(gray, (max(1, int(gw * scale)), max(1, int(gh * scale))), interpolation=cv2.INTER_AREA)
     lap_norm = float(cv2.Laplacian(norm_gray, cv2.CV_64F).var())
     lap_native = float(cv2.Laplacian(gray, cv2.CV_64F).var())
     gx = cv2.Sobel(norm_gray, cv2.CV_64F, 1, 0, ksize=3)
@@ -2834,14 +2840,19 @@ async def predict_disease(
     location_tag: str = Query(default="Field Sector A"),
     user_payload: Optional[dict] = Depends(get_optional_user)
 ):
-    if not image.content_type.startswith("image/"):
+    ctype = (image.content_type or "").lower()
+    ext_ok = (image.filename or "").lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".bmp"))
+    if not ctype.startswith("image/") and not ext_ok:
         raise HTTPException(status_code=400, detail="Uploaded file must be a valid image (JPEG, PNG, WEBP).")
 
     start_time = time.time()
     contents = await image.read()
 
     try:
-        pil_img = Image.open(io.BytesIO(contents)).convert("RGB")
+        pil_img = Image.open(io.BytesIO(contents))
+        pil_img = ImageOps.exif_transpose(pil_img).convert("RGB")
+        if max(pil_img.size) > 1280:
+            pil_img.thumbnail((1280, 1280), Image.Resampling.LANCZOS)
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Failed to process image buffer: {str(e)}")
 
@@ -2858,20 +2869,24 @@ async def predict_disease(
         img_array = img_array_255 / 255.0
         input_tensor = np.expand_dims(img_array, axis=0)
 
-        if emb_pred_model is not None:
-            emb_out, pred_out = emb_pred_model.predict(input_tensor, verbose=0)
-            emb_vec = emb_out[0]
-            raw_preds = pred_out[0]
-        else:
-            raw_preds = model.predict(input_tensor, verbose=0)[0]
+        try:
+            if emb_pred_model is not None:
+                emb_out, pred_out = emb_pred_model(input_tensor, training=False)
+                emb_vec = np.asarray(emb_out[0], dtype=np.float32)
+                raw_preds = np.asarray(pred_out[0], dtype=np.float32)
+            else:
+                raw_preds = np.asarray(model(input_tensor, training=False)[0], dtype=np.float32)
+        except Exception as inf_err:
+            print(f"[ERROR] Onion CNN inference failed: {inf_err}")
+            raise HTTPException(status_code=503, detail="AI inference engine temporarily busy. Please retry in a moment.")
 
         if imagenet_gap_model is not None:
             try:
                 from tensorflow.keras.applications.mobilenet_v2 import preprocess_input as mobilenet_preprocess
                 in_tensor = mobilenet_preprocess(np.expand_dims(img_array_255.copy(), axis=0))
-                in_emb_out, in_pred_out = imagenet_gap_model.predict(in_tensor, verbose=0)
-                in_emb = in_emb_out[0]
-                in_preds = in_pred_out[0]
+                in_emb_out, in_pred_out = imagenet_gap_model(in_tensor, training=False)
+                in_emb = np.asarray(in_emb_out[0], dtype=np.float32)
+                in_preds = np.asarray(in_pred_out[0], dtype=np.float32)
             except Exception as in_err:
                 print(f"[INFO] ImageNet gatekeeper inference warning: {in_err}")
 
