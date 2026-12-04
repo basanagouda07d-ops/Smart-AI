@@ -15,12 +15,14 @@ import base64
 import hmac
 import hashlib
 import random
+import errno
 import smtplib
 import email.utils
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from datetime import datetime
 from typing import Optional, Tuple
+import requests
 from dotenv import load_dotenv
 import numpy as np
 import cv2
@@ -292,13 +294,13 @@ def _get_smtp_config() -> Optional[dict]:
 def _dispatch_smtp_message(cfg: dict, msg: MIMEMultipart, to_addrs: Optional[list] = None) -> None:
     """Connects via SSL (465) or STARTTLS (587) with 465 fallback on socket/network errors."""
     if cfg["port"] == 465:
-        with smtplib.SMTP_SSL(cfg["host"], 465, timeout=15) as s:
+        with smtplib.SMTP_SSL(cfg["host"], 465, timeout=10) as s:
             s.login(cfg["user"], cfg["password"])
             s.send_message(msg, to_addrs=to_addrs)
         return
 
     try:
-        with smtplib.SMTP(cfg["host"], cfg["port"], timeout=15) as s:
+        with smtplib.SMTP(cfg["host"], cfg["port"], timeout=10) as s:
             s.ehlo()
             s.starttls()
             s.ehlo()
@@ -308,39 +310,208 @@ def _dispatch_smtp_message(cfg: dict, msg: MIMEMultipart, to_addrs: Optional[lis
         raise
     except (OSError, TimeoutError, smtplib.SMTPException):
         # Fallback to port 465 SMTP_SSL if STARTTLS port (587) is blocked on cloud host
-        with smtplib.SMTP_SSL(cfg["host"], 465, timeout=15) as s:
+        with smtplib.SMTP_SSL(cfg["host"], 465, timeout=10) as s:
             s.login(cfg["user"], cfg["password"])
             s.send_message(msg, to_addrs=to_addrs)
 
-def send_otp_email_with_status(recipient_email: str, otp_code: str) -> Tuple[bool, Optional[str]]:
+def _send_via_https_api(
+    sender_name: str,
+    from_email: str,
+    recipients: list,
+    subject: str,
+    plain_text: str,
+    html_body: str,
+) -> Optional[Tuple[bool, Optional[str]]]:
     """
-    Dispatches a professional OTP email to the registered Gmail account via SMTP.
-    Returns (True, None) on success or (False, safe_error_reason) on failure.
+    Sends email over HTTPS port 443 when BREVO_API_KEY, RESEND_API_KEY, or EMAIL_WEBHOOK_URL is set.
+    Returns (True, None) on success, (False, reason) on API error, or None if no HTTPS provider is configured.
     """
+    last_error = None
+
+    brevo_key = (os.environ.get("BREVO_API_KEY") or "").strip()
+    if brevo_key:
+        try:
+            resp = requests.post(
+                "https://api.brevo.com/v3/smtp/email",
+                headers={
+                    "api-key": brevo_key,
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                },
+                json={
+                    "sender": {"name": sender_name, "email": from_email},
+                    "to": [{"email": addr} for addr in recipients],
+                    "subject": subject,
+                    "textContent": plain_text,
+                    "htmlContent": html_body,
+                },
+                timeout=15,
+            )
+            if 200 <= resp.status_code < 300:
+                print(f"[Email Service] Dispatched email via Brevo HTTPS API to {recipients}")
+                return True, None
+            last_error = f"Brevo API returned HTTP {resp.status_code}: {resp.text[:200]}"
+            print(f"[Email Service] {last_error}")
+        except Exception as e:
+            last_error = f"Brevo API request failed ({type(e).__name__}: {e})."
+            print(f"[Email Service] {last_error}")
+
+    resend_key = (os.environ.get("RESEND_API_KEY") or "").strip()
+    if resend_key:
+        try:
+            resend_from = (os.environ.get("RESEND_FROM") or f"{sender_name} <onboarding@resend.dev>").strip()
+            resp = requests.post(
+                "https://api.resend.com/emails",
+                headers={
+                    "Authorization": f"Bearer {resend_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "from": resend_from,
+                    "to": recipients,
+                    "subject": subject,
+                    "text": plain_text,
+                    "html": html_body,
+                },
+                timeout=15,
+            )
+            if 200 <= resp.status_code < 300:
+                print(f"[Email Service] Dispatched email via Resend HTTPS API to {recipients}")
+                return True, None
+            last_error = f"Resend API returned HTTP {resp.status_code}: {resp.text[:200]}"
+            print(f"[Email Service] {last_error}")
+        except Exception as e:
+            last_error = f"Resend API request failed ({type(e).__name__}: {e})."
+            print(f"[Email Service] {last_error}")
+
+    webhook_url = (os.environ.get("EMAIL_WEBHOOK_URL") or "").strip()
+    if webhook_url:
+        try:
+            payload = {
+                "to": ",".join(recipients),
+                "recipients": recipients,
+                "fromName": sender_name,
+                "fromEmail": from_email,
+                "subject": subject,
+                "textBody": plain_text,
+                "htmlBody": html_body,
+            }
+            webhook_secret = (os.environ.get("EMAIL_WEBHOOK_SECRET") or "").strip()
+            if webhook_secret:
+                payload["secret"] = webhook_secret
+            resp = requests.post(webhook_url, json=payload, timeout=20, allow_redirects=True)
+            if 200 <= resp.status_code < 300:
+                try:
+                    data = resp.json()
+                    if isinstance(data, dict) and data.get("ok") is False:
+                        last_error = f"Email webhook error: {data.get('error') or 'unknown error'}"
+                        print(f"[Email Service] {last_error}")
+                    else:
+                        print(f"[Email Service] Dispatched email via HTTPS Webhook to {recipients}")
+                        return True, None
+                except ValueError:
+                    print(f"[Email Service] Dispatched email via HTTPS Webhook to {recipients}")
+                    return True, None
+            else:
+                last_error = f"Email webhook returned HTTP {resp.status_code}: {resp.text[:200]}"
+                print(f"[Email Service] {last_error}")
+        except Exception as e:
+            last_error = f"Email webhook request failed ({type(e).__name__}: {e})."
+            print(f"[Email Service] {last_error}")
+
+    if last_error is not None:
+        return False, last_error
+    return None
+
+def _send_transactional_email(
+    sender_name: str,
+    subject: str,
+    to_addrs: list,
+    plain_text: str,
+    html_body: str,
+) -> Tuple[bool, Optional[str]]:
+    """
+    Unified email dispatcher: prefers HTTPS port-443 email APIs (works on Render Free Tier)
+    and falls back to SMTP (587 STARTTLS / 465 SSL) for local dev and paid cloud instances.
+    """
+    clean_recipients = []
+    for addr in to_addrs:
+        clean = (addr or "").strip()
+        if clean and clean not in clean_recipients:
+            clean_recipients.append(clean)
+    if not clean_recipients:
+        return False, "No valid recipient email address provided."
+
     cfg = _get_smtp_config()
+    from_email = (
+        (cfg["from_email"] if cfg else None)
+        or os.environ.get("SMTP_FROM")
+        or os.environ.get("SMTP_USER")
+        or os.environ.get("GMAIL_USER")
+        or "agriai456@gmail.com"
+    ).strip()
+
+    https_result = _send_via_https_api(
+        sender_name=sender_name,
+        from_email=from_email,
+        recipients=clean_recipients,
+        subject=subject,
+        plain_text=plain_text,
+        html_body=html_body,
+    )
+    if https_result is not None and https_result[0]:
+        return https_result
+
     if not cfg:
-        reason = "SMTP_USER or SMTP_PASSWORD environment variables are not configured on the server."
-        print(f"[OTP Service] {reason} Verification OTP for {recipient_email}: {otp_code}")
-        return False, reason
+        if https_result is not None:
+            return https_result
+        return False, "Email credentials are not configured on the server (set SMTP_USER/SMTP_PASSWORD or BREVO_API_KEY/EMAIL_WEBHOOK_URL)."
 
     try:
         msg = MIMEMultipart("alternative")
-        msg["Subject"] = f"{otp_code} is your AgriAI Password Reset Code"
-        msg["From"] = email.utils.formataddr(("AgriAI Account Security", cfg["from_email"]))
-        msg["To"] = recipient_email
+        msg["Subject"] = subject
+        msg["From"] = email.utils.formataddr((sender_name, cfg["from_email"]))
+        msg["To"] = ", ".join(clean_recipients)
         msg["Date"] = email.utils.formatdate(localtime=True)
         msg["Message-ID"] = email.utils.make_msgid(domain="agriai.org")
-
-        plain_text = (
-            f"AgriAI Security Verification\n\n"
-            f"Your 6-Digit Password Reset Code is: {otp_code}\n\n"
-            f"This code is valid for 10 minutes. If you did not request a password reset, "
-            f"you can safely ignore this email.\n\n"
-            f"- AgriAI Onion Vision Diagnostics Team"
-        )
         msg.attach(MIMEText(plain_text, "plain", "utf-8"))
+        msg.attach(MIMEText(html_body, "html", "utf-8"))
 
-        html_body = f"""<!DOCTYPE html>
+        _dispatch_smtp_message(cfg, msg, to_addrs=clean_recipients)
+        print(f"[Email Service] Successfully sent email '{subject}' to {clean_recipients} via {cfg['host']}:{cfg['port']}")
+        return True, None
+    except smtplib.SMTPAuthenticationError as auth_err:
+        reason = "Gmail SMTP rejected login (535 Authentication Error). Verify SMTP_USER and 16-char Google App Password in server environment."
+        print(f"[Email Service] Gmail SMTP Authentication Error: {auth_err}.")
+        return False, reason
+    except Exception as e:
+        err_no = getattr(e, "errno", None)
+        err_text = str(e)
+        if err_no in (errno.ENETUNREACH, errno.ETIMEDOUT, errno.ECONNREFUSED) or "Network is unreachable" in err_text or "timed out" in err_text.lower():
+            reason = (
+                "Outbound SMTP ports (587/465) are blocked by the hosting provider (common on Render Free Tier). "
+                "Configure BREVO_API_KEY or EMAIL_WEBHOOK_URL (HTTPS port 443) in server environment variables, "
+                "or upgrade the Render service to a paid plan."
+            )
+        else:
+            reason = f"SMTP connection failed ({type(e).__name__}: {e})."
+        print(f"[Email Service] SMTP send failed for {clean_recipients}: {type(e).__name__}: {e}")
+        return False, reason
+
+def send_otp_email_with_status(recipient_email: str, otp_code: str) -> Tuple[bool, Optional[str]]:
+    """
+    Dispatches a professional OTP email to the registered Gmail account via HTTPS API or SMTP.
+    Returns (True, None) on success or (False, safe_error_reason) on failure.
+    """
+    subject = f"{otp_code} is your AgriAI Password Reset Code"
+    plain_text = (
+        f"AgriAI Security Verification\n\n"
+        f"Your 6-Digit Password Reset Code is: {otp_code}\n\n"
+        f"This code is valid for 10 minutes. If you did not request a password reset, "
+        f"you can safely ignore this email.\n\n"
+        f"- AgriAI Onion Vision Diagnostics Team"
+    )
+    html_body = f"""<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
@@ -374,20 +545,17 @@ def send_otp_email_with_status(recipient_email: str, otp_code: str) -> Tuple[boo
   </div>
 </body>
 </html>"""
-        msg.attach(MIMEText(html_body, "html", "utf-8"))
 
-        _dispatch_smtp_message(cfg, msg)
-
-        print(f"[OTP Service] Successfully dispatched real OTP email to {recipient_email} via {cfg['host']}:{cfg['port']}")
-        return True, None
-    except smtplib.SMTPAuthenticationError as auth_err:
-        reason = "Gmail SMTP rejected login (535 Authentication Error). Verify SMTP_USER and 16-char Google App Password in server environment."
-        print(f"[OTP Service] Gmail SMTP Authentication Error: {auth_err}. Ensure you are using a 16-character Google App Password (myaccount.google.com/apppasswords), NOT your regular Google account password.")
-        return False, reason
-    except Exception as e:
-        reason = f"SMTP connection failed ({type(e).__name__}: {e})."
-        print(f"[OTP Service] SMTP send failed: {type(e).__name__}: {e}")
-        return False, reason
+    ok, reason = _send_transactional_email(
+        sender_name="AgriAI Account Security",
+        subject=subject,
+        to_addrs=[recipient_email],
+        plain_text=plain_text,
+        html_body=html_body,
+    )
+    if not ok:
+        print(f"[OTP Service] {reason} Verification OTP for {recipient_email}: {otp_code}")
+    return ok, reason
 
 def send_otp_email(recipient_email: str, otp_code: str) -> bool:
     """Boolean wrapper around send_otp_email_with_status for callers needing only success flag."""
@@ -398,30 +566,16 @@ def send_welcome_registration_email(recipient_email: str, full_name: str) -> boo
     """
     Dispatches a welcome email when a user registers on the website.
     """
-    cfg = _get_smtp_config()
-    if not cfg:
-        print(f"[Email Service] SMTP credentials not set. Registration email for {recipient_email} skipped.")
-        return False
-
-    try:
-        msg = MIMEMultipart("alternative")
-        msg["Subject"] = "Welcome to AgriAI! You have registered to the website"
-        msg["From"] = email.utils.formataddr(("AgriAI Onion Health", cfg["from_email"]))
-        msg["To"] = recipient_email
-        msg["Date"] = email.utils.formatdate(localtime=True)
-        msg["Message-ID"] = email.utils.make_msgid(domain="agriai.org")
-
-        plain_text = (
-            f"Hello {full_name},\n\n"
-            f"You have registered to the website: AgriAI Onion Foliage Disease Detection Platform.\n\n"
-            f"Your account ({recipient_email}) is now active and verified.\n"
-            f"You can now log in, upload foliage images, detect crop diseases in real-time, and view analytical insights.\n\n"
-            f"Access your account anytime at: {FRONTEND_URL}\n\n"
-            f"- AgriAI Onion Vision Diagnostics Team"
-        )
-        msg.attach(MIMEText(plain_text, "plain", "utf-8"))
-
-        html_body = f"""<!DOCTYPE html>
+    subject = "Welcome to AgriAI! You have registered to the website"
+    plain_text = (
+        f"Hello {full_name},\n\n"
+        f"You have registered to the website: AgriAI Onion Foliage Disease Detection Platform.\n\n"
+        f"Your account ({recipient_email}) is now active and verified.\n"
+        f"You can now log in, upload foliage images, detect crop diseases in real-time, and view analytical insights.\n\n"
+        f"Access your account anytime at: {FRONTEND_URL}\n\n"
+        f"- AgriAI Onion Vision Diagnostics Team"
+    )
+    html_body = f"""<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
@@ -460,46 +614,36 @@ def send_welcome_registration_email(recipient_email: str, full_name: str) -> boo
   </div>
 </body>
 </html>"""
-        msg.attach(MIMEText(html_body, "html", "utf-8"))
 
-        _dispatch_smtp_message(cfg, msg)
-
+    ok, reason = _send_transactional_email(
+        sender_name="AgriAI Onion Health",
+        subject=subject,
+        to_addrs=[recipient_email],
+        plain_text=plain_text,
+        html_body=html_body,
+    )
+    if ok:
         print(f"[Email Service] Successfully sent registration welcome email to {recipient_email}")
-        return True
-    except Exception as e:
-        print(f"[Email Service] Failed to send registration email to {recipient_email}: {e}")
-        return False
+    else:
+        print(f"[Email Service] Registration email for {recipient_email} skipped/failed: {reason}")
+    return ok
 
 def send_login_notification_email(recipient_email: str, full_name: str, login_time: str) -> bool:
     """
     Dispatches a security notification email when a user successfully logs in to the website.
     """
-    cfg = _get_smtp_config()
-    if not cfg:
-        print(f"[Email Service] SMTP credentials not set. Login notification for {recipient_email} skipped.")
-        return False
-
-    try:
-        msg = MIMEMultipart("alternative")
-        msg["Subject"] = "Security Alert: You have successfully logged in to AgriAI"
-        msg["From"] = email.utils.formataddr(("AgriAI Security Alert", cfg["from_email"]))
-        msg["To"] = recipient_email
-        msg["Date"] = email.utils.formatdate(localtime=True)
-        msg["Message-ID"] = email.utils.make_msgid(domain="agriai.org")
-
-        plain_text = (
-            f"Hello {full_name},\n\n"
-            f"This is a confirmation that you have successfully logged in to your account on the AgriAI website.\n\n"
-            f"Account: {recipient_email}\n"
-            f"Time of Login: {login_time}\n"
-            f"Status: You are registered to the website and your session is active.\n\n"
-            f"If this was you, no action is needed.\n"
-            f"If you did not authorize this login, please reset your password immediately at: {FRONTEND_URL}\n\n"
-            f"- AgriAI Account Security Team"
-        )
-        msg.attach(MIMEText(plain_text, "plain", "utf-8"))
-
-        html_body = f"""<!DOCTYPE html>
+    subject = "Security Alert: You have successfully logged in to AgriAI"
+    plain_text = (
+        f"Hello {full_name},\n\n"
+        f"This is a confirmation that you have successfully logged in to your account on the AgriAI website.\n\n"
+        f"Account: {recipient_email}\n"
+        f"Time of Login: {login_time}\n"
+        f"Status: You are registered to the website and your session is active.\n\n"
+        f"If this was you, no action is needed.\n"
+        f"If you did not authorize this login, please reset your password immediately at: {FRONTEND_URL}\n\n"
+        f"- AgriAI Account Security Team"
+    )
+    html_body = f"""<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
@@ -538,59 +682,56 @@ def send_login_notification_email(recipient_email: str, full_name: str, login_ti
   </div>
 </body>
 </html>"""
-        msg.attach(MIMEText(html_body, "html", "utf-8"))
 
-        _dispatch_smtp_message(cfg, msg)
-
+    ok, reason = _send_transactional_email(
+        sender_name="AgriAI Security Alert",
+        subject=subject,
+        to_addrs=[recipient_email],
+        plain_text=plain_text,
+        html_body=html_body,
+    )
+    if ok:
         print(f"[Email Service] Successfully sent login alert email to {recipient_email}")
-        return True
-    except Exception as e:
-        print(f"[Email Service] Failed to send login email to {recipient_email}: {e}")
-        return False
+    else:
+        print(f"[Email Service] Login alert for {recipient_email} skipped/failed: {reason}")
+    return ok
 
 def get_user_activity_summary():
     """Fetches total registered users count, logged in users count, recent registrations, and scans from MongoDB."""
     return mongo_get_user_activity_summary()
+
+def _admin_notification_recipients(admin_email: str) -> list:
+    """Returns deduplicated admin recipient emails including configured SMTP_USER/SMTP_FROM."""
+    recipients = [admin_email]
+    extra = (os.environ.get("SMTP_USER") or os.environ.get("GMAIL_USER") or "").strip()
+    if extra and extra.lower() != admin_email.lower():
+        recipients.append(extra)
+    return recipients
 
 def send_admin_login_report_email(admin_email: str, login_time: str) -> bool:
     """
     Sends an executive briefing email to the administrator on successful login,
     reporting total registered users, logged-in user counts, scan metrics, and recent user activity.
     """
-    cfg = _get_smtp_config()
-    if not cfg:
-        print(f"[Admin Report] SMTP credentials not set. Report skipped.")
-        return False
-
     stats = get_user_activity_summary()
+    subject = f"📊 AgriAI Admin Report: {stats['total_registered']} Registered Users, {stats['unique_logged_in']} Logged In"
+    plain_text = (
+        f"AgriAI Administrator Briefing\n"
+        f"=====================================\n"
+        f"Login Timestamp: {login_time}\n"
+        f"Administrator: {admin_email}\n\n"
+        f"PLATFORM METRICS:\n"
+        f"- Total Registered Users: {stats['total_registered']}\n"
+        f"- Active Logged-In Users: {stats['unique_logged_in']}\n"
+        f"- Logins Today: {stats['logins_today']}\n"
+        f"- Total Foliar Scans Processed: {stats['total_scans']} ({stats['healthy_scans']} healthy, {stats['diseased_scans']} diseased)\n\n"
+        f"All administrator operations strictly authenticated via admin.txt.\n\n"
+        f"- AgriAI Security & Operations Team"
+    )
 
-    try:
-        msg = MIMEMultipart("alternative")
-        msg["Subject"] = f"📊 AgriAI Admin Report: {stats['total_registered']} Registered Users, {stats['unique_logged_in']} Logged In"
-        msg["From"] = email.utils.formataddr(("AgriAI Operations Control", cfg["from_email"]))
-        msg["To"] = admin_email
-        msg["Date"] = email.utils.formatdate(localtime=True)
-        msg["Message-ID"] = email.utils.make_msgid(domain="agriai.org")
-
-        # Dual plain-text fallback
-        plain_text = (
-            f"AgriAI Administrator Briefing\n"
-            f"=====================================\n"
-            f"Login Timestamp: {login_time}\n"
-            f"Administrator: {admin_email}\n\n"
-            f"PLATFORM METRICS:\n"
-            f"- Total Registered Users: {stats['total_registered']}\n"
-            f"- Active Logged-In Users: {stats['unique_logged_in']}\n"
-            f"- Logins Today: {stats['logins_today']}\n"
-            f"- Total Foliar Scans Processed: {stats['total_scans']} ({stats['healthy_scans']} healthy, {stats['diseased_scans']} diseased)\n\n"
-            f"All administrator operations strictly authenticated via admin.txt.\n\n"
-            f"- AgriAI Security & Operations Team"
-        )
-        msg.attach(MIMEText(plain_text, "plain", "utf-8"))
-
-        user_rows_html = ""
-        for u in stats["recent_users"]:
-            user_rows_html += f"""
+    user_rows_html = ""
+    for u in stats["recent_users"]:
+        user_rows_html += f"""
             <tr style="border-bottom: 1px solid #1e293b;">
               <td style="padding: 10px 8px; color: #f8fafc; font-weight: 500;">{u.get('full_name', 'Grower')}</td>
               <td style="padding: 10px 8px; color: #38bdf8; font-family: monospace;">{u.get('email', '-')}</td>
@@ -600,7 +741,7 @@ def send_admin_login_report_email(admin_email: str, login_time: str) -> bool:
             </tr>
             """
 
-        html_body = f"""<!DOCTYPE html>
+    html_body = f"""<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
@@ -687,30 +828,26 @@ def send_admin_login_report_email(admin_email: str, login_time: str) -> bool:
   </div>
 </body>
 </html>"""
-        msg.attach(MIMEText(html_body, "html", "utf-8"))
 
-        recipients = [admin_email]
-        if cfg["user"].lower() != admin_email.lower():
-            recipients.append(cfg["user"])
-
-        _dispatch_smtp_message(cfg, msg, to_addrs=recipients)
-
+    recipients = _admin_notification_recipients(admin_email)
+    ok, reason = _send_transactional_email(
+        sender_name="AgriAI Operations Control",
+        subject=subject,
+        to_addrs=recipients,
+        plain_text=plain_text,
+        html_body=html_body,
+    )
+    if ok:
         print(f"[Admin Report] Successfully dispatched admin briefing email to {recipients}")
-        return True
-    except Exception as e:
-        print(f"[Admin Report] Failed to dispatch admin briefing: {e}")
-        return False
+    else:
+        print(f"[Admin Report] Failed to dispatch admin briefing: {reason}")
+    return ok
 
 def send_support_request_admin_notification(req_dict: dict) -> bool:
     """
     Dispatches an immediate notification email to the administrator when an agronomy
     or engineering support inquiry is submitted from the About & Contact page.
     """
-    cfg = _get_smtp_config()
-    if not cfg:
-        print(f"[Support Notification] SMTP credentials not set. Support request from {req_dict.get('email')} logged locally.")
-        return False
-
     admin_email = get_admin_email()
     full_name = req_dict.get("full_name", "Farmer / Grower")
     sender_email = req_dict.get("email", "Not provided")
@@ -719,28 +856,19 @@ def send_support_request_admin_notification(req_dict: dict) -> bool:
     message_text = req_dict.get("message", "No message content")
     created_at = req_dict.get("created_at", datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
 
-    try:
-        msg = MIMEMultipart("alternative")
-        msg["Subject"] = f"🌱 [AgriAI Support] New Agronomy Request from {full_name}"
-        msg["From"] = email.utils.formataddr(("AgriAI Agronomy Desk", cfg["from_email"]))
-        msg["To"] = admin_email
-        msg["Date"] = email.utils.formatdate(localtime=True)
-        msg["Message-ID"] = email.utils.make_msgid(domain="agriai.org")
-
-        plain_text = (
-            f"New Agronomy Support Request Submitted\n\n"
-            f"Requester: {full_name}\n"
-            f"Email: {sender_email}\n"
-            f"Phone: {phone}\n"
-            f"Farm Acreage: {acreage}\n"
-            f"Submitted At: {created_at}\n\n"
-            f"Inquiry Details:\n{message_text}\n\n"
-            f"Review and manage this inquiry in the Admin Console (Agronomy Support & Help tab):\n"
-            f"{FRONTEND_URL}/admin/login\n"
-        )
-        msg.attach(MIMEText(plain_text, "plain", "utf-8"))
-
-        html_body = f"""<!DOCTYPE html>
+    subject = f"🌱 [AgriAI Support] New Agronomy Request from {full_name}"
+    plain_text = (
+        f"New Agronomy Support Request Submitted\n\n"
+        f"Requester: {full_name}\n"
+        f"Email: {sender_email}\n"
+        f"Phone: {phone}\n"
+        f"Farm Acreage: {acreage}\n"
+        f"Submitted At: {created_at}\n\n"
+        f"Inquiry Details:\n{message_text}\n\n"
+        f"Review and manage this inquiry in the Admin Console (Agronomy Support & Help tab):\n"
+        f"{FRONTEND_URL}/admin/login\n"
+    )
+    html_body = f"""<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
@@ -807,29 +935,25 @@ def send_support_request_admin_notification(req_dict: dict) -> bool:
   </div>
 </body>
 </html>"""
-        msg.attach(MIMEText(html_body, "html", "utf-8"))
 
-        recipients = [admin_email]
-        if cfg["user"].lower() != admin_email.lower():
-            recipients.append(cfg["user"])
-
-        _dispatch_smtp_message(cfg, msg, to_addrs=recipients)
-
+    recipients = _admin_notification_recipients(admin_email)
+    ok, reason = _send_transactional_email(
+        sender_name="AgriAI Agronomy Desk",
+        subject=subject,
+        to_addrs=recipients,
+        plain_text=plain_text,
+        html_body=html_body,
+    )
+    if ok:
         print(f"[Support Notification] Successfully dispatched support request email to {recipients}")
-        return True
-    except Exception as e:
-        print(f"[Support Notification] Failed to dispatch email notification: {e}")
-        return False
+    else:
+        print(f"[Support Notification] Failed to dispatch email notification: {reason}")
+    return ok
 
 def send_feedback_admin_notification(fb_dict: dict) -> bool:
     """
     Dispatches an email alert to the administrator when a user submits a review or feedback.
     """
-    cfg = _get_smtp_config()
-    if not cfg:
-        print(f"[Feedback Notification] SMTP credentials not set. Review from {fb_dict.get('user_name')} logged locally.")
-        return False
-
     admin_email = get_admin_email()
     user_name = fb_dict.get("user_name", "Grower")
     user_email = fb_dict.get("user_email") or "Not provided"
@@ -839,31 +963,21 @@ def send_feedback_admin_notification(fb_dict: dict) -> bool:
     source = fb_dict.get("source", "home_page")
     source_label = "Foliar Scan Diagnostic" if source == "detection_result" else "Home Page Community Review"
     created_at = fb_dict.get("created_at", datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
-
     stars_str = "★" * rating + "☆" * (5 - rating)
 
-    try:
-        msg = MIMEMultipart("alternative")
-        msg["Subject"] = f"⭐ [AgriAI Review] New {rating}-Star Feedback from {user_name}"
-        msg["From"] = email.utils.formataddr(("AgriAI Grower Feedback", cfg["from_email"]))
-        msg["To"] = admin_email
-        msg["Date"] = email.utils.formatdate(localtime=True)
-        msg["Message-ID"] = email.utils.make_msgid(domain="agriai.org")
-
-        plain_text = (
-            f"New Grower Review & Feedback Received!\n\n"
-            f"Reviewer: {user_name}\n"
-            f"Rating: {rating}/5 Stars ({stars_str})\n"
-            f"Email: {user_email}\n"
-            f"Farm / Role: {role_or_farm}\n"
-            f"Source: {source_label}\n"
-            f"Submitted At: {created_at}\n\n"
-            f"Review Comment:\n\"{comment}\"\n\n"
-            f"Review on the Admin Page: {FRONTEND_URL}/admin/login\n"
-        )
-        msg.attach(MIMEText(plain_text, "plain", "utf-8"))
-
-        html_body = f"""<!DOCTYPE html>
+    subject = f"⭐ [AgriAI Review] New {rating}-Star Feedback from {user_name}"
+    plain_text = (
+        f"New Grower Review & Feedback Received!\n\n"
+        f"Reviewer: {user_name}\n"
+        f"Rating: {rating}/5 Stars ({stars_str})\n"
+        f"Email: {user_email}\n"
+        f"Farm / Role: {role_or_farm}\n"
+        f"Source: {source_label}\n"
+        f"Submitted At: {created_at}\n\n"
+        f"Review Comment:\n\"{comment}\"\n\n"
+        f"Review on the Admin Page: {FRONTEND_URL}/admin/login\n"
+    )
+    html_body = f"""<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
@@ -924,19 +1038,20 @@ def send_feedback_admin_notification(fb_dict: dict) -> bool:
   </div>
 </body>
 </html>"""
-        msg.attach(MIMEText(html_body, "html", "utf-8"))
 
-        recipients = [admin_email]
-        if cfg["user"].lower() != admin_email.lower():
-            recipients.append(cfg["user"])
-
-        _dispatch_smtp_message(cfg, msg, to_addrs=recipients)
-
+    recipients = _admin_notification_recipients(admin_email)
+    ok, reason = _send_transactional_email(
+        sender_name="AgriAI Grower Feedback",
+        subject=subject,
+        to_addrs=recipients,
+        plain_text=plain_text,
+        html_body=html_body,
+    )
+    if ok:
         print(f"[Feedback Notification] Dispatched feedback notification email to {recipients}")
-        return True
-    except Exception as e:
-        print(f"[Feedback Notification] Failed to dispatch feedback email: {e}")
-        return False
+    else:
+        print(f"[Feedback Notification] Failed to dispatch feedback email: {reason}")
+    return ok
 
 DISEASES_DB = {
     "early_blight": {

@@ -22,6 +22,10 @@ export function extractApiError(err, fallback = 'Authentication request failed.'
   if (detail && typeof detail === 'object') {
     return detail.msg || detail.message || fallback;
   }
+  const status = err.response?.status;
+  if (status === 500 && !detail) {
+    return 'Backend server returned an unexpected 500 response (or local proxy cannot reach port 8000). Please ensure the backend server is running.';
+  }
   return err.message || fallback;
 }
 

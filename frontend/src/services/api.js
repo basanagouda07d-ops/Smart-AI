@@ -60,8 +60,13 @@ async function postWithWakeupRetry(url, payload, maxRetries = 2) {
       return response.data;
     } catch (err) {
       const status = err?.response?.status;
-      const isTransient = !err?.response || status >= 500 || err?.code === 'ECONNABORTED';
-      if (!isTransient || attempt === maxRetries) {
+      const isGatewayWakeup =
+        !err?.response ||
+        status === 502 ||
+        status === 503 ||
+        status === 504 ||
+        err?.code === 'ECONNABORTED';
+      if (!isGatewayWakeup || attempt === maxRetries) {
         throw err;
       }
       if (API_BASE_URL) {
@@ -195,7 +200,13 @@ export async function detectOnionDisease(fileOrBlob) {
     throw new Error('Invalid response received from AI diagnostic server.');
   } catch (error) {
     console.error('Backend deep learning verification/inference failed:', error?.response?.data || error.message);
-    const detail = error?.response?.data?.detail || error?.message || 'Diagnostic server unreachable.';
+    const hasDetail = typeof error?.response?.data?.detail === 'string' && error.response.data.detail.trim();
+    const detail =
+      hasDetail
+        ? error.response.data.detail
+        : (error?.response?.status === 500
+          ? 'Diagnostic backend server is unreachable or restarting. Please ensure the backend server is running.'
+          : (error?.message || 'Diagnostic server unreachable.'));
     throw new Error(detail);
   }
 }
