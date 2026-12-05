@@ -221,7 +221,8 @@ export default function DiseaseDetection() {
     }, 1200);
 
     try {
-      const result = await detectOnionDisease(file);
+      const locationTag = user?.farmName ? `${user.farmName} - Primary Plot` : undefined;
+      const result = await detectOnionDisease(file, locationTag);
       clearTimeout(t1);
       clearTimeout(t2);
       clearTimeout(t3);

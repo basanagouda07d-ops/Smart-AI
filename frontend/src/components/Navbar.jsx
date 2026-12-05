@@ -31,6 +31,7 @@ export default function Navbar() {
   const navItems = [
     { name: 'Home', path: '/', icon: HomeIcon },
     { name: 'Disease Detection', path: '/detect', icon: Scan },
+    ...(isAuthenticated && !isAdmin ? [{ name: 'My Profile', path: '/profile', icon: User }] : []),
     { name: 'About', path: '/about', icon: Info },
     ...(isAdmin ? [{ name: 'Admin Dashboard', path: '/dashboard', icon: BarChart3 }] : []),
     { name: 'Contact', path: '/contact', icon: Mail },
@@ -188,6 +189,15 @@ export default function Navbar() {
                     )}
 
                     <Link
+                      to="/profile"
+                      onClick={() => setUserDropdownOpen(false)}
+                      className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-gray-200 hover:bg-emerald-900/40 hover:text-white transition-colors"
+                    >
+                      <User className="w-4 h-4 text-emerald-400" />
+                      <span>My Profile & Reports</span>
+                    </Link>
+
+                    <Link
                       to="/detect"
                       onClick={() => setUserDropdownOpen(false)}
                       className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-gray-200 hover:bg-emerald-900/40 hover:text-white transition-colors"
@@ -293,10 +303,17 @@ export default function Navbar() {
           <div className="pt-3 border-t border-emerald-500/20 space-y-2">
             {isAuthenticated ? (
               <>
-                <div className="px-3 py-2 text-xs text-gray-300 bg-[#071e11] rounded-xl border border-emerald-500/20">
-                  <div className="font-bold text-white">{user?.fullName}</div>
-                  <div className="text-emerald-400 text-[11px]">{user?.farmName}</div>
-                </div>
+                <Link
+                  to="/profile"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="px-3 py-2 text-xs text-gray-300 bg-[#071e11] rounded-xl border border-emerald-500/20 flex items-center justify-between hover:border-emerald-400/50 transition-colors"
+                >
+                  <div>
+                    <div className="font-bold text-white">{user?.fullName}</div>
+                    <div className="text-emerald-400 text-[11px]">{user?.farmName}</div>
+                  </div>
+                  <span className="text-[11px] font-bold text-emerald-300">View Reports →</span>
+                </Link>
                 <button
                   onClick={() => {
                     handleLogout();

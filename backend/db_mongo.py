@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import time
 from datetime import datetime
@@ -248,38 +249,63 @@ def mongo_save_scan(scan_data: Dict[str, Any]) -> bool:
         print(f"[MongoDB] Error saving scan: {e}")
         return False
 
+def _format_scan_doc(doc: Dict[str, Any]) -> Dict[str, Any]:
+    """Normalizes a MongoDB scan document to match the frontend scan contract."""
+    return {
+        "id": doc.get("id"),
+        "diseaseId": doc.get("disease_id") or doc.get("diseaseId"),
+        "diseaseName": doc.get("disease_name") or doc.get("diseaseName"),
+        "scientificName": doc.get("scientific_name") or doc.get("scientificName"),
+        "severity": doc.get("severity"),
+        "confidence": doc.get("confidence"),
+        "foliarCoverage": doc.get("foliar_coverage") or doc.get("foliarCoverage"),
+        "lesionArea": doc.get("lesion_area") or doc.get("lesionArea"),
+        "chlorophyllIndex": doc.get("chlorophyll_index") or doc.get("chlorophyllIndex"),
+        "image": doc.get("image_url") or doc.get("image"),
+        "location": doc.get("location_tag") or doc.get("location") or "Field Sector A",
+        "timestamp": doc.get("created_at") or doc.get("timestamp"),
+        "diagnosticBasis": doc.get("diagnostic_basis") or doc.get("diagnosticBasis"),
+        "probabilities": doc.get("probabilities", []),
+        "inferenceTimeMs": doc.get("inference_time_ms") or doc.get("inferenceTimeMs", 65),
+        "source": doc.get("source", "Deep Learning CNN Model"),
+        "userId": doc.get("user_id") or doc.get("userId"),
+        "userEmail": doc.get("user_email") or doc.get("userEmail")
+    }
+
 def mongo_get_all_scans() -> Optional[List[Dict[str, Any]]]:
     db = get_db()
     if db is None:
         return None
     try:
         cursor = db.scans.find({}, {"_id": 0}).sort("created_at", pymongo.DESCENDING)
-        scans = []
-        for doc in cursor:
-            # Ensure field naming matches frontend contract
-            scans.append({
-                "id": doc.get("id"),
-                "diseaseId": doc.get("disease_id") or doc.get("diseaseId"),
-                "diseaseName": doc.get("disease_name") or doc.get("diseaseName"),
-                "scientificName": doc.get("scientific_name") or doc.get("scientificName"),
-                "severity": doc.get("severity"),
-                "confidence": doc.get("confidence"),
-                "foliarCoverage": doc.get("foliar_coverage") or doc.get("foliarCoverage"),
-                "lesionArea": doc.get("lesion_area") or doc.get("lesionArea"),
-                "chlorophyllIndex": doc.get("chlorophyll_index") or doc.get("chlorophyllIndex"),
-                "image": doc.get("image_url") or doc.get("image"),
-                "location": doc.get("location_tag") or doc.get("location") or "Field Sector A",
-                "timestamp": doc.get("created_at") or doc.get("timestamp"),
-                "diagnosticBasis": doc.get("diagnostic_basis") or doc.get("diagnosticBasis"),
-                "probabilities": doc.get("probabilities", []),
-                "inferenceTimeMs": doc.get("inference_time_ms") or doc.get("inferenceTimeMs", 65),
-                "source": doc.get("source", "Deep Learning CNN Model"),
-                "userId": doc.get("user_id") or doc.get("userId"),
-                "userEmail": doc.get("user_email") or doc.get("userEmail")
-            })
-        return scans
+        return [_format_scan_doc(doc) for doc in cursor]
     except Exception as e:
         print(f"[MongoDB] Error getting scans: {e}")
+        return None
+
+def mongo_get_scans_by_user(user_id: Optional[str] = None, user_email: Optional[str] = None) -> Optional[List[Dict[str, Any]]]:
+    """Returns all scans belonging to a specific user (matched by user_id or user_email), newest first."""
+    db = get_db()
+    if db is None:
+        return None
+
+    clauses = []
+    clean_id = (user_id or "").strip()
+    clean_email = (user_email or "").strip().lower()
+    if clean_id:
+        clauses.extend([{"user_id": clean_id}, {"userId": clean_id}])
+    if clean_email:
+        email_regex = {"$regex": f"^{re.escape(clean_email)}$", "$options": "i"}
+        clauses.extend([{"user_email": email_regex}, {"userEmail": email_regex}])
+
+    if not clauses:
+        return []
+
+    try:
+        cursor = db.scans.find({"$or": clauses}, {"_id": 0}).sort("created_at", pymongo.DESCENDING)
+        return [_format_scan_doc(doc) for doc in cursor]
+    except Exception as e:
+        print(f"[MongoDB] Error getting user scans: {e}")
         return None
 
 def mongo_get_single_scan(scan_id: str) -> Optional[Dict[str, Any]]:
@@ -290,24 +316,7 @@ def mongo_get_single_scan(scan_id: str) -> Optional[Dict[str, Any]]:
         doc = db.scans.find_one({"id": scan_id}, {"_id": 0})
         if not doc:
             return None
-        return {
-            "id": doc.get("id"),
-            "diseaseId": doc.get("disease_id") or doc.get("diseaseId"),
-            "diseaseName": doc.get("disease_name") or doc.get("diseaseName"),
-            "scientificName": doc.get("scientific_name") or doc.get("scientificName"),
-            "severity": doc.get("severity"),
-            "confidence": doc.get("confidence"),
-            "foliarCoverage": doc.get("foliar_coverage") or doc.get("foliarCoverage"),
-            "lesionArea": doc.get("lesion_area") or doc.get("lesionArea"),
-            "chlorophyllIndex": doc.get("chlorophyll_index") or doc.get("chlorophyllIndex"),
-            "image": doc.get("image_url") or doc.get("image"),
-            "location": doc.get("location_tag") or doc.get("location") or "Field Sector A",
-            "timestamp": doc.get("created_at") or doc.get("timestamp"),
-            "diagnosticBasis": doc.get("diagnostic_basis") or doc.get("diagnosticBasis"),
-            "probabilities": doc.get("probabilities", []),
-            "inferenceTimeMs": doc.get("inference_time_ms") or doc.get("inferenceTimeMs", 65),
-            "source": doc.get("source", "Deep Learning CNN Model")
-        }
+        return _format_scan_doc(doc)
     except Exception as e:
         print(f"[MongoDB] Error finding single scan: {e}")
         return None

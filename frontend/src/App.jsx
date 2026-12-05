@@ -13,6 +13,7 @@ import AboutContact from './pages/AboutContact';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import AdminLogin from './pages/AdminLogin';
+import Profile from './pages/Profile';
 
 // Route hierarchy for directional sliding
 const ROUTE_RANK = {
@@ -21,11 +22,12 @@ const ROUTE_RANK = {
   '/diseases': 3,
   '/about': 4,
   '/contact': 5,
-  '/login': 6,
-  '/register': 7,
-  '/admin/login': 8,
-  '/admin': 8,
-  '/dashboard': 9
+  '/profile': 6,
+  '/login': 7,
+  '/register': 8,
+  '/admin/login': 9,
+  '/admin': 9,
+  '/dashboard': 10
 };
 
 function ScrollToTop() {
@@ -107,6 +109,16 @@ function AppContent() {
             <Route path="/diseases" element={<DiseaseInfo />} />
             <Route path="/about" element={<AboutContact />} />
             <Route path="/contact" element={<AboutContact />} />
+            <Route
+              path="/profile"
+              element={
+                isAuthenticated ? (
+                  <Profile />
+                ) : (
+                  <Navigate to="/login" state={{ from: location }} replace />
+                )
+              }
+            />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/admin/login" element={<AdminLogin />} />

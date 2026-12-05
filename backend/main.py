@@ -43,15 +43,17 @@ FRONTEND_URL = (
     or (LIVE_FRONTEND_URL if os.getenv("RENDER") else "http://localhost:5173")
 ).strip().rstrip("/")
 _raw_origins = (os.getenv("ALLOWED_ORIGINS") or "").strip()
+_base_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    LIVE_FRONTEND_URL,
+    FRONTEND_URL,
+]
 if _raw_origins:
-    CORS_ORIGINS = [o.strip().rstrip("/") for o in _raw_origins.split(",") if o.strip()]
+    _extra_origins = [o.strip().rstrip("/") for o in _raw_origins.split(",") if o.strip()]
+    CORS_ORIGINS = list(dict.fromkeys(_extra_origins + _base_origins))
 else:
-    CORS_ORIGINS = list(dict.fromkeys([
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        LIVE_FRONTEND_URL,
-        FRONTEND_URL,
-    ]))
+    CORS_ORIGINS = list(dict.fromkeys(_base_origins))
 
 app = FastAPI(
     title="AgriAI Onion Disease Detection Backend API",
@@ -167,7 +169,7 @@ try:
         mongo_save_user, mongo_create_user, mongo_find_user_by_email, mongo_find_user_by_id, mongo_count_users,
         mongo_get_all_users, mongo_update_user_password,
         mongo_record_user_login, mongo_get_scan_counts_by_email, mongo_get_user_activity_summary,
-        mongo_save_scan, mongo_get_all_scans, mongo_get_single_scan, mongo_delete_scan,
+        mongo_save_scan, mongo_get_all_scans, mongo_get_scans_by_user, mongo_get_single_scan, mongo_delete_scan,
         mongo_get_stats,
         mongo_save_support_request, mongo_get_all_support_requests,
         mongo_update_support_request_status, mongo_delete_support_request,
@@ -1201,6 +1203,7 @@ def get_or_load_model():
     if os.path.exists(MODEL_PATH) and os.path.exists(CLASS_INFO_PATH):
         try:
             import tensorflow as tf
+            # pyrefly: ignore[missing-import]
             from tensorflow.keras.applications.mobilenet_v2 import MobileNetV2
             keras_model = tf.keras.models.load_model(MODEL_PATH, compile=False)
             with open(CLASS_INFO_PATH, "r") as f:
@@ -1317,6 +1320,7 @@ def check_imagenet_subject(in_preds):
     if in_preds is None:
         return None
     try:
+        # pyrefly: ignore[missing-import]
         from tensorflow.keras.applications.mobilenet_v2 import decode_predictions
         top5 = decode_predictions(np.expand_dims(in_preds, axis=0), top=5)[0]
     except Exception:
@@ -1642,7 +1646,7 @@ def read_root(request: Request):
                 sev_badge = f'<span style="padding:3px 8px;border-radius:12px;font-size:11px;font-weight:bold;background:#382711;color:#fbbf24;">{sev}</span>'
 
             img_url = s.get("image_url") or s.get("image") or ""
-            img_tag = f'<img src="{img_url}" style="width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid #16532e;" onerror="this.src=\'/images/hero-onion.jpg\'" />'
+            img_tag = f'<img src="{img_url}" style="width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid #16532e;" onerror="this.onerror=null;this.style.display=\'none\'" />'
 
             rows_html += f"""
             <tr style="border-bottom:1px solid #143522;">
@@ -2515,6 +2519,7 @@ async def predict_disease(
 
         if imagenet_gap_model is not None:
             try:
+                # pyrefly: ignore[missing-import]
                 from tensorflow.keras.applications.mobilenet_v2 import preprocess_input as mobilenet_preprocess
                 in_tensor = mobilenet_preprocess(np.expand_dims(img_array_255.copy(), axis=0))
                 in_emb_out, in_pred_out = imagenet_gap_model(in_tensor, training=False)
@@ -2677,6 +2682,18 @@ def get_all_scans(user_payload: Optional[dict] = Depends(get_optional_user)):
     require_mongo_db()
     return mongo_get_all_scans() or []
 
+@app.get("/api/my-scans")
+def get_my_scans(user_payload: dict = Depends(get_required_user)):
+    """Returns all stored foliar scans & detection metadata for the authenticated grower."""
+    require_mongo_db()
+    scans = mongo_get_scans_by_user(
+        user_id=user_payload.get("sub"),
+        user_email=user_payload.get("email"),
+    )
+    if scans is None:
+        raise HTTPException(status_code=503, detail="Failed to retrieve user scan history from MongoDB.")
+    return {"success": True, "scans": scans}
+
 @app.get("/api/scans/{scan_id}")
 def get_single_scan(scan_id: str):
     require_mongo_db()
@@ -2688,6 +2705,17 @@ def get_single_scan(scan_id: str):
 @app.delete("/api/scans/{scan_id}")
 def delete_scan(scan_id: str, user_payload: Optional[dict] = Depends(get_optional_user)):
     require_mongo_db()
+    if user_payload and "admin" not in (user_payload.get("role") or "").lower():
+        existing = mongo_get_single_scan(scan_id)
+        if not existing:
+            raise HTTPException(status_code=404, detail="Scan not found")
+        owner_id = (existing.get("userId") or "").strip()
+        owner_email = (existing.get("userEmail") or "").strip().lower()
+        req_id = (user_payload.get("sub") or "").strip()
+        req_email = (user_payload.get("email") or "").strip().lower()
+        if (owner_id or owner_email) and owner_id != req_id and owner_email != req_email:
+            raise HTTPException(status_code=403, detail="Forbidden: You can only delete your own scan records.")
+
     target_file = mongo_delete_scan(scan_id)
     if target_file is None:
         raise HTTPException(status_code=404, detail="Scan not found")

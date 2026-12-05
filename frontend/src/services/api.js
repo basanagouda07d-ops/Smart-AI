@@ -53,7 +53,7 @@ apiClient.interceptors.request.use((config) => {
  * Retries transient network/cold-start errors (502/503/504, timeout, or CORS-blocked proxy wake-up)
  * after pinging /health so sleeping Render containers have time to boot before failing auth.
  */
-async function postWithWakeupRetry(url, payload, maxRetries = 2) {
+async function postWithWakeupRetry(url, payload, maxRetries = 4) {
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
       const response = await apiClient.post(url, payload);
@@ -71,8 +71,10 @@ async function postWithWakeupRetry(url, payload, maxRetries = 2) {
       }
       if (API_BASE_URL) {
         await fetch(`${API_BASE_URL}/health`, { mode: 'cors' }).catch(() => { });
+      } else {
+        await fetch('/api/health').catch(() => { });
       }
-      await new Promise((resolve) => setTimeout(resolve, 3000));
+      await new Promise((resolve) => setTimeout(resolve, 4000));
     }
   }
 }
@@ -129,7 +131,7 @@ export async function authResetPassword(email, resetToken, newPassword) {
  * The backend stores the image on disk, executes the deep learning model,
  * and saves the scan record directly to the MongoDB database.
  */
-export async function detectOnionDisease(fileOrBlob) {
+export async function detectOnionDisease(fileOrBlob, locationTag) {
   const startTime = performance.now();
   const formData = new FormData();
   if (fileOrBlob instanceof File || fileOrBlob instanceof Blob) {
@@ -141,6 +143,7 @@ export async function detectOnionDisease(fileOrBlob) {
   // Retry once on transient 5xx / timeout (common during cloud cold-start / container wake-up)
   const postPredict = async () => apiClient.post('/api/predict', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
+    params: locationTag ? { location_tag: locationTag } : undefined,
   });
 
   try {
@@ -227,6 +230,17 @@ export async function getScanHistory() {
       return [];
     }
   }
+}
+
+/**
+ * Fetch all scans & detection reports belonging to the currently authenticated user.
+ */
+export async function getMyScanHistory() {
+  const response = await apiClient.get('/api/my-scans');
+  if (response.data && Array.isArray(response.data.scans)) {
+    return response.data.scans;
+  }
+  return [];
 }
 
 /**

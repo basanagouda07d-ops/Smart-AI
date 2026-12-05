@@ -63,7 +63,19 @@ export const diseasesData = [
       'Switch strictly to drip or furrow irrigation to minimize canopy foliage wetting and leaf moisture dwell times.',
       'Ensure optimal plant spacing (15 cm x 10 cm) to maximize air circulation through the crop canopy.',
       'Deep plow and burn or compost crop debris immediately following harvest to break the fungal overwintering cycle.'
-    ]
+    ],
+    shopkeeperGuide: {
+      simpleProblem: 'Brown Leaf Spots (Early Blight Fungus)',
+      fertilizers: [
+        { name: 'Sulphate of Potash (0-0-50 / SOP)', quantity: '25 kg / acre soil OR 5 g / liter spray', purpose: 'Strengthens leaf walls and slows brown spot spread' },
+        { name: 'Zinc + Boron Micronutrient Mix', quantity: '2 g / liter water (30 g per 15L pump)', purpose: 'Helps damaged leaves recover green vigor' }
+      ],
+      manures: [
+        { name: 'Well-Rotted Vermicompost + Trichoderma', quantity: '400 - 500 kg / acre around soil', purpose: 'Builds beneficial microbes and healthy roots' },
+        { name: 'Neem Cake (Neem Khali)', quantity: '150 kg / acre soil application', purpose: 'Naturally reduces fungal load in soil' }
+      ],
+      avoid: 'Do NOT apply extra Urea or high-Nitrogen fertilizer right now; soft green growth worsens Early Blight.'
+    }
   },
   {
     id: 'purple_blotch',
@@ -129,7 +141,19 @@ export const diseasesData = [
       'Treat seed sets with Thiram or Captan (2.5 g / kg seed) before planting.',
       'Adopt raised bed planting to prevent waterlogging and reduce soil-level relative humidity.',
       'Avoid high nitrogen fertilizer applications which stimulate lush, soft vegetative foliage prone to infection.'
-    ]
+    ],
+    shopkeeperGuide: {
+      simpleProblem: 'Purple Leaf Spots (Purple Blotch Fungus)',
+      fertilizers: [
+        { name: 'Potash Spray (NPK 0-0-50 / SOP)', quantity: '5 g / liter water (75 g per 15L pump) or 25 kg / acre', purpose: 'Thickens leaf surface to resist purple spots' },
+        { name: 'Calcium Nitrate + Boron', quantity: '10 kg / acre drip OR 3 g / liter foliar', purpose: 'Hardens cell walls and prevents leaf tip collapse' }
+      ],
+      manures: [
+        { name: 'Neem Cake (Neem Khali)', quantity: '200 kg / acre in root zone', purpose: 'Suppresses soil spores and deters root pests' },
+        { name: 'Trichoderma-Enriched FYM / Vermicompost', quantity: '500 kg / acre soil dressing', purpose: 'Boosts natural crop immunity against fungus' }
+      ],
+      avoid: 'Do NOT give Urea or Ammonium Nitrate; excess Nitrogen makes onion leaves soft and worsens Purple Blotch.'
+    }
   },
   {
     id: 'stemphylium_blight',
@@ -183,7 +207,19 @@ export const diseasesData = [
       'Destroy all cull piles and volunteers around onion fields prior to planting.',
       'Apply silicon and balanced potassium (K) nutrition to strengthen leaf cuticles.',
       'Avoid overhead sprinkler watering, especially late in the afternoon.'
-    ]
+    ],
+    shopkeeperGuide: {
+      simpleProblem: 'Drying Tan Leaf Tips (Stemphylium Blight)',
+      fertilizers: [
+        { name: 'Mono Potassium Phosphate (NPK 0-52-34)', quantity: '5 g / liter spray (75 g per 15L pump)', purpose: 'Supports bulb filling and stops leaf tip burn' },
+        { name: 'Potassium Silicate / Soluble Silicon', quantity: '2 ml / liter spray (30 ml per 15L pump)', purpose: 'Hardens outer leaf layer against fungal entry' }
+      ],
+      manures: [
+        { name: 'Well-Decomposed Compost + Wood Ash', quantity: '500 kg compost + 40 kg ash / acre', purpose: 'Adds natural potash and strengthens stems' },
+        { name: 'Seaweed Extract Granules / Liquid', quantity: '4 kg / acre soil OR 2 ml / liter spray', purpose: 'Reduces stress and speeds leaf recovery' }
+      ],
+      avoid: 'Avoid spraying heavy Urea foliar feeds during leaf blight; focus on Potash and Silicon instead.'
+    }
   },
   {
     id: 'downy_mildew',
@@ -237,7 +273,19 @@ export const diseasesData = [
       'Select well-drained, sunny fields with good air drainage away from water bodies.',
       'Plant certified disease-free onion sets; do not save bulbs from mildew-infected blocks.',
       'Ensure rows are oriented in the direction of prevailing winds to speed leaf drying.'
-    ]
+    ],
+    shopkeeperGuide: {
+      simpleProblem: 'Grey-Purple Wet Fuzz on Leaves (Downy Mildew)',
+      fertilizers: [
+        { name: 'Potassium Phosphite / NPK 0-0-50', quantity: '3 - 5 g / liter spray (45 - 75 g per 15L pump)', purpose: 'Strengthens internal leaf defense against mildew' },
+        { name: 'Calcium + Magnesium + Boron (Cal-Mag)', quantity: '3 g / liter foliar OR 10 kg / acre soil', purpose: 'Prevents pale drooping leaves in wet weather' }
+      ],
+      manures: [
+        { name: 'Well-Rotted Farmyard Manure (FYM) + Gypsum', quantity: '500 kg FYM + 50 kg Gypsum / acre', purpose: 'Improves soil drainage and supplies Calcium & Sulphur' },
+        { name: 'Neem Cake + Trichoderma Mix', quantity: '150 kg / acre around ridges', purpose: 'Keeps soil microbes healthy during damp weather' }
+      ],
+      avoid: 'Do NOT water heavily or give high-Nitrogen Urea during cool misty weather.'
+    }
   },
   {
     id: 'healthy',
@@ -285,7 +333,19 @@ export const diseasesData = [
       'Continue regular soil moisture monitoring and avoid water stress during bulb enlargement.',
       'Keep field borders weed-free to eliminate alternative hosts for onion thrips and viruses.',
       'Apply balanced potassium and sulfur fertilizer to maximize skin firmness and storage shelf life.'
-    ]
+    ],
+    shopkeeperGuide: {
+      simpleProblem: 'Healthy Onion Crop (No Disease Found)',
+      fertilizers: [
+        { name: 'Balanced NPK 19-19-19 (Growth) OR 0-0-50 (Bulb Stage)', quantity: '5 g / liter spray (75 g per 15L pump) or 25 kg / acre', purpose: 'Supports uniform bulb size and bright onion skin' },
+        { name: 'Bentone Sulphur / Sulphur 90% WDG', quantity: '10 kg / acre soil OR 2 g / liter spray', purpose: 'Improves pungency, skin firmness, and storage life' }
+      ],
+      manures: [
+        { name: 'Vermicompost / Well-Rotted Cow Dung Manure', quantity: '500 kg / acre side dressing', purpose: 'Maintains rich soil structure and steady nutrition' },
+        { name: 'Humic Acid + Seaweed Bio-Stimulant', quantity: '2 ml / liter spray (30 ml per 15L pump)', purpose: 'Keeps roots strong and foliage lush green' }
+      ],
+      avoid: 'No fungicide or heavy pesticide needed right now; maintain balanced Potash and Sulphur only.'
+    }
   },
   {
     id: 'iris_yellow_virus',
@@ -344,7 +404,19 @@ export const diseasesData = [
       'Deploy blue or yellow sticky traps (15 traps / acre) to monitor thrips population spikes.',
       'Eradicate all volunteer onions and brassica weeds within 100 meters of fields before planting.',
       'Maintain regular drip irrigation to eliminate drought stress which accelerates thrips feeding injury.'
-    ]
+    ],
+    shopkeeperGuide: {
+      simpleProblem: 'Yellow-White Diamond Spots from Thrips Virus (IYSV)',
+      fertilizers: [
+        { name: 'NPK 19-19-19 + Chelated Micronutrients (Zn, B, Fe)', quantity: '5 g NPK + 1 g Micro / liter (90 g total per 15L pump)', purpose: 'Helps virus-stressed plants keep growing' },
+        { name: 'Potassium Nitrate (13-0-45)', quantity: '5 g / liter foliar OR 15 kg / acre drip', purpose: 'Supports bulb filling despite leaf stress' }
+      ],
+      manures: [
+        { name: 'Humic Acid + Seaweed Liquid', quantity: '3 ml / liter spray or 1 L / acre drip', purpose: 'Relieves heat & drought stress that worsens thrips' },
+        { name: 'Neem Cake Soil Dressing', quantity: '200 kg / acre', purpose: 'Helps suppress soil pupae of thrips and strengthens crop' }
+      ],
+      avoid: 'No chemical fungicide will cure a virus; shopkeeper must give a Thrips insecticide + recovery nutrients.'
+    }
   },
   {
     id: 'caterpillar_pest',
@@ -398,7 +470,19 @@ export const diseasesData = [
       'Install sex pheromone traps (5 traps / acre) to monitor and intercept male moth populations.',
       'Deep summer plowing to expose pupae to predatory birds and desiccating sunlight.',
       'Avoid high-intensity field perimeter lighting that attracts migrating adult moths.'
-    ]
+    ],
+    shopkeeperGuide: {
+      simpleProblem: 'Leaf Holes & Chewed Leaves (Caterpillar / Worm Pest)',
+      fertilizers: [
+        { name: 'NPK 19-19-19 Water-Soluble Fertilizer', quantity: '5 g / liter spray (75 g per 15L pump)', purpose: 'Fast leaf regrowth after caterpillar damage' },
+        { name: 'Micronutrient + Amino Acid Foliar Booster', quantity: '2 ml / liter spray (30 ml per 15L pump)', purpose: 'Repairs chlorophyll and speeds new leaf sprouting' }
+      ],
+      manures: [
+        { name: 'Neem Cake (Neem Khali)', quantity: '150 - 200 kg / acre around plants', purpose: 'Natural pest repellent in soil and slow organic feed' },
+        { name: 'Vermicompost + Jeevamrut', quantity: '400 kg compost / acre', purpose: 'Restores plant vigor after pest attack' }
+      ],
+      avoid: 'Do NOT apply fungicide for chewed holes; farmer needs caterpillar insecticide + NPK 19-19-19 recovery feed.'
+    }
   },
   {
     id: 'fusarium_rot',
@@ -452,7 +536,19 @@ export const diseasesData = [
       'Practice 4-5 year crop rotation away from allium species (garlic, leek, shallot).',
       'Construct elevated raised planting beds to guarantee rapid surface water drainage.',
       'Avoid root and basal plate injury during cultivation and mechanical weeding.'
-    ]
+    ],
+    shopkeeperGuide: {
+      simpleProblem: 'Root & Bulb Bottom Rotting (Fusarium Basal Rot)',
+      fertilizers: [
+        { name: 'Single Super Phosphate (SSP) + Gypsum', quantity: '50 kg SSP + 50 kg Gypsum / acre soil', purpose: 'Supplies Calcium & Sulphur to toughen bulb base' },
+        { name: 'Sulphate of Potash (0-0-50 / SOP)', quantity: '20 kg / acre soil', purpose: 'Improves root strength and bulb storage life' }
+      ],
+      manures: [
+        { name: 'Trichoderma-Enriched Well-Rotted FYM / Vermicompost', quantity: '500 kg compost + 2.5 kg Trichoderma / acre', purpose: 'Good fungus kills Fusarium rot around roots' },
+        { name: 'Neem Cake (Neem Khali)', quantity: '200 kg / acre in root zone', purpose: 'Protects roots and suppresses soilborne rot' }
+      ],
+      avoid: 'Do NOT use fresh raw animal dung or heavy Urea near rotting roots — both rapidly spread bulb rot.'
+    }
   },
   {
     id: 'virosis',
@@ -506,7 +602,19 @@ export const diseasesData = [
       'Plant strictly certified virus-free seed cloves and transplants.',
       'Eradicate all volunteer and perennial allium weeds adjacent to fields before planting.',
       'Separate seed onion crops by at least 1 mile from commercial bulb fields.'
-    ]
+    ],
+    shopkeeperGuide: {
+      simpleProblem: 'Yellow Streaked & Twisted Leaves (Aphid Virus)',
+      fertilizers: [
+        { name: 'NPK 19-19-19 + Zinc-Boron Foliar', quantity: '5 g NPK + 1.5 g Zn-B per liter (95 g per 15L pump)', purpose: 'Reduces yellowing and supports plant growth' },
+        { name: 'Potassium Nitrate (13-0-45)', quantity: '15 kg / acre drip OR 5 g / liter spray', purpose: 'Helps remaining green leaves fill the onion bulb' }
+      ],
+      manures: [
+        { name: 'Seaweed Extract + Humic Acid', quantity: '2.5 ml / liter spray (38 ml per 15L pump)', purpose: 'Boosts leaf greenness and stress tolerance' },
+        { name: 'Vermicompost Side-Dressing', quantity: '400 kg / acre', purpose: 'Provides gentle slow-release plant nutrition' }
+      ],
+      avoid: 'Fungicides do NOT work on viruses; give Aphid control insecticide + micronutrient/NPK booster.'
+    }
   },
   {
     id: 'bulb_rot',
@@ -560,7 +668,19 @@ export const diseasesData = [
       'Allow crop tops to fall and cure naturally before harvest; avoid harvesting during wet weather.',
       'Cut neck tops leaving at least 3-5 cm length to prevent bacterial ingress into bulb scales.',
       'Cure bulbs under warm dry ventilation (30°C) with low relative humidity before long-term storage.'
-    ]
+    ],
+    shopkeeperGuide: {
+      simpleProblem: 'Soft Slimy Neck & Bulb Rot (Bacterial Soft Rot)',
+      fertilizers: [
+        { name: 'Potassium Sulphate (0-0-50) + Calcium Nitrate', quantity: '20 kg SOP + 10 kg Calcium Nitrate / acre', purpose: 'Firms neck tissues and thickens onion bulb skin' },
+        { name: 'Gypsum (Calcium Sulphate)', quantity: '50 kg / acre soil application', purpose: 'Strengthens cell walls and improves drainage' }
+      ],
+      manures: [
+        { name: 'Dry Trichoderma + Neem Cake Mix', quantity: '150 kg Neem Cake + 2 kg Trichoderma / acre', purpose: 'Sanitizes topsoil without adding excess moisture' },
+        { name: 'Well-Decomposed Compost (Dry)', quantity: '400 kg / acre (only well-cured dry compost)', purpose: 'Supports soil health without feeding bacteria' }
+      ],
+      avoid: 'STOP all Urea / Nitrogen immediately! Excess Nitrogen causes thick watery necks that rot fast.'
+    }
   },
   {
     id: 'botrytis_blight',
@@ -614,7 +734,19 @@ export const diseasesData = [
       'Avoid overhead sprinkler irrigation; schedule furrow/drip irrigation for early morning.',
       'Maintain wide plant spacing to accelerate canopy drying after dews and rain.',
       'Destroy onion cull piles which serve as primary spore factories in spring.'
-    ]
+    ],
+    shopkeeperGuide: {
+      simpleProblem: 'Small White Spots & Dying Tips (Botrytis Leaf Blight)',
+      fertilizers: [
+        { name: 'Sulphate of Potash (NPK 0-0-50)', quantity: '5 g / liter spray (75 g per 15L pump)', purpose: 'Protects leaf tips and sustains bulb sizing' },
+        { name: 'Calcium + Boron Foliar Feed', quantity: '2.5 ml / liter spray (38 ml per 15L pump)', purpose: 'Prevents white speckling from spreading downward' }
+      ],
+      manures: [
+        { name: 'Well-Rotted Vermicompost + Wood Ash', quantity: '400 kg compost + 30 kg wood ash / acre', purpose: 'Natural potassium supply for stronger leaf skin' },
+        { name: 'Bio-Enriched Neem Cake', quantity: '150 kg / acre', purpose: 'Balances soil nutrition without lush soft growth' }
+      ],
+      avoid: 'Do NOT give high-Nitrogen Urea during cool damp weather; it causes dense wet foliage.'
+    }
   },
   {
     id: 'rust',
@@ -668,7 +800,19 @@ export const diseasesData = [
       'Plant rust-tolerant onion cultivars with upright foliage architecture.',
       'Balance soil nitrogen; excess nitrogen produces tender foliage highly vulnerable to rust.',
       'Eradicate wild alliums (wild leek, chives) in field margins which act as year-round reservoirs.'
-    ]
+    ],
+    shopkeeperGuide: {
+      simpleProblem: 'Orange Powdery Spots on Leaves (Onion Rust)',
+      fertilizers: [
+        { name: 'Sulphur 80% WDG / 90% WDG', quantity: '3 g / liter spray (45 g per 15L pump) or 10 kg / acre soil', purpose: 'Supplies Sulfur nutrition and directly stops rust spores' },
+        { name: 'NPK 0-0-50 (Potash)', quantity: '5 g / liter spray (75 g per 15L pump)', purpose: 'Hardens leaves against powdery rust pustules' }
+      ],
+      manures: [
+        { name: 'Vermicompost + Gypsum', quantity: '400 kg compost + 40 kg Gypsum / acre', purpose: 'Steady balanced nutrition with natural Sulfur' },
+        { name: 'Seaweed + Humic Bio-Feed', quantity: '2 ml / liter spray (30 ml per 15L pump)', purpose: 'Helps yellowed leaves stay productive' }
+      ],
+      avoid: 'Do NOT apply excess Urea fertilizer; tender nitrogen-rich leaves catch Rust fast.'
+    }
   },
   {
     id: 'xanthomonas_blight',
@@ -722,7 +866,19 @@ export const diseasesData = [
       'Avoid overhead sprinkler irrigation (splashing water is the primary transmission mechanism).',
       'Sanitize all field tools, footwear, and tractors with 10% bleach between field sectors.',
       'Strictly avoid entering, weeding, or cultivating onion fields when foliage is wet.'
-    ]
+    ],
+    shopkeeperGuide: {
+      simpleProblem: 'Wet Yellow-Brown Leaf Streaks (Bacterial Leaf Blight)',
+      fertilizers: [
+        { name: 'Mono Potassium Phosphate (0-52-34) + Potassium Silicate', quantity: '4 g (0-52-34) + 2 ml Silicate per liter water', purpose: 'Toughens leaf skin to block bacterial ooze spread' },
+        { name: 'Calcium Nitrate (soil/drip only)', quantity: '10 kg / acre through drip', purpose: 'Strengthens leaf tissue without wetting foliage' }
+      ],
+      manures: [
+        { name: 'Neem Cake + Pseudomonas Bio-Manure', quantity: '150 kg Neem Cake + 2 kg Pseudomonas / acre', purpose: 'Protective beneficial microbes around root zone' },
+        { name: 'Well-Rotted FYM / Vermicompost', quantity: '500 kg / acre', purpose: 'Balanced organic base without nitrogen spikes' }
+      ],
+      avoid: 'Avoid Urea and foliar nitrogen sprays completely while bacterial streaks are active.'
+    }
   },
   {
     id: 'anthracnose',
@@ -776,7 +932,19 @@ export const diseasesData = [
       'Use certified disease-free transplants, seeds, and onion sets.',
       'Treat sets/seedlings with bio-fungicide slurry before field transplanting.',
       'Avoid excessive nitrogen fertilizers which promote soft elongated neck tissue prone to twisting.'
-    ]
+    ],
+    shopkeeperGuide: {
+      simpleProblem: 'Curled / Twisted Leaves & Necks (Twister Disease)',
+      fertilizers: [
+        { name: 'Sulphate of Potash (0-0-50) + Boron', quantity: '5 g SOP + 1 g Boron per liter (90 g per 15L pump)', purpose: 'Stops weak neck elongation and firms onion stem' },
+        { name: 'Calcium Nitrate + Magnesium Sulphate', quantity: '10 kg Calcium Nitrate + 10 kg MgSO4 / acre soil', purpose: 'Fixes twisted soft tissue and restores upright growth' }
+      ],
+      manures: [
+        { name: 'Trichoderma-Enriched Vermicompost', quantity: '500 kg compost + 2.5 kg Trichoderma / acre', purpose: 'Clears fungal spores in soil causing twister rot' },
+        { name: 'Neem Cake (Neem Khali)', quantity: '200 kg / acre root zone', purpose: 'Supports strong root anchorage and bulb formation' }
+      ],
+      avoid: 'NEVER give excess Urea or Gibberellic Acid (GA3) — both worsen neck twisting and curling!'
+    }
   }
 ];
 

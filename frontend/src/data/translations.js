@@ -93,7 +93,13 @@ export const UI_TRANSLATIONS = {
     dosageCol: 'Dispensing Dosage',
     timingCol: 'Application Schedule & Timing',
     actionCol: 'Mode of Action & Application Notes',
-    activeIngCol: 'Chemical Active Ingredient & Formulation'
+    activeIngCol: 'Chemical Active Ingredient & Formulation',
+    tabFertilizer: 'Fertilizers & Manures',
+    shopSlipTitle: 'Simple Fertilizer, Manure & Medicine Slip (Show to Agro Shopkeeper)',
+    fertilizersHeader: '1. Fertilizers to Give',
+    manuresHeader: '2. Organic Manures / Compost to Give',
+    spraysHeader: '3. Medicine / Spray to Give',
+    avoidHeader: 'Do NOT Give (Shopkeeper Warning)'
   },
 
   hi: {
@@ -146,7 +152,13 @@ export const UI_TRANSLATIONS = {
     dosageCol: 'दुकान से लेने की मात्रा',
     timingCol: 'छिड़काव समय एवं अंतराल',
     actionCol: 'कार्यप्रणाली व उपयोग निर्देश',
-    activeIngCol: 'सक्रिय रासायनिक घटक एवं निर्माण'
+    activeIngCol: 'सक्रिय रासायनिक घटक एवं निर्माण',
+    tabFertilizer: 'खाद और जैविक खाद',
+    shopSlipTitle: 'खाद-दवा दुकानदार के लिए सरल पर्ची (दुकानदार को दिखाएं)',
+    fertilizersHeader: '1. देने योग्य खाद (Fertilizers)',
+    manuresHeader: '2. देसी / जैविक खाद (Manures)',
+    spraysHeader: '3. छिड़काव की दवा (Sprays)',
+    avoidHeader: 'यह खाद/दवा न दें (चेतावनी)'
   },
 
   mr: {
@@ -199,7 +211,13 @@ export const UI_TRANSLATIONS = {
     dosageCol: 'दुकानदाराकडून घ्यायचे प्रमाण',
     timingCol: 'फवारणीची वेळ आणि अंतर',
     actionCol: 'कार्यपद्धती व सूचना',
-    activeIngCol: 'सक्रिय रासायनिक घटक व फॉर्म्युलेशन'
+    activeIngCol: 'सक्रिय रासायनिक घटक व फॉर्म्युलेशन',
+    tabFertilizer: 'खते व सेंद्रिय खते',
+    shopSlipTitle: 'खत व औषध दुकानदारासाठी सोपी चिठ्ठी (दुकानदाराला दाखवा)',
+    fertilizersHeader: '1. द्यायची रासायनिक / विद्राव्य खते',
+    manuresHeader: '2. द्यायची सेंद्रिय / शेण खते',
+    spraysHeader: '3. फवारणीचे औषध',
+    avoidHeader: 'ही खते/औषधे देऊ नका (सावधान)'
   },
 
   kn: {
@@ -252,7 +270,13 @@ export const UI_TRANSLATIONS = {
     dosageCol: 'ಅಂಗಡಿಯಿಂದ ಪಡೆಯಬೇಕಾದ ಪ್ರಮಾಣ',
     timingCol: 'ಸಿಂಪಡಣೆ ಸಮಯ ಮತ್ತು ಅಂತರ',
     actionCol: 'ಕಾರ್ಯ ವಿಧಾನ ಮತ್ತು ಸಲಹೆಗಳು',
-    activeIngCol: 'ರಾಸಾಯನಿಕ ಅಂಶ ಮತ್ತು ಫಾರ್ಮುಲೇಶನ್'
+    activeIngCol: 'ರಾಸಾಯನಿಕ ಅಂಶ ಮತ್ತು ಫಾರ್ಮುಲೇಶನ್',
+    tabFertilizer: 'ರಸಗೊಬ್ಬರ ಮತ್ತು ಸಾವಯವ ಗೊಬ್ಬರ',
+    shopSlipTitle: 'ರಸಗೊಬ್ಬರ ಅಂಗಡಿಯವರಿಗೆ ಸರಳ ಚೀಟಿ (ಅಂಗಡಿಯವರಿಗೆ ತೋರಿಸಿ)',
+    fertilizersHeader: '1. ನೀಡಬೇಕಾದ ರಸಗೊಬ್ಬರಗಳು (Fertilizers)',
+    manuresHeader: '2. ಸಾವಯವ / ಕೊಟ್ಟಿಗೆ ಗೊಬ್ಬರಗಳು (Manures)',
+    spraysHeader: '3. ಸಿಂಪಡಣೆ ಔಷಧಿ (Medicine)',
+    avoidHeader: 'ಇದನ್ನು ನೀಡಬೇಡಿ (ಎಚ್ಚರಿಕೆ)'
   },
 
   gu: {
@@ -305,7 +329,13 @@ export const UI_TRANSLATIONS = {
     dosageCol: 'દુકાનેથી લેવાનું પ્રમાણ',
     timingCol: 'છંટકાવનો સમય અને ગાળો',
     actionCol: 'કાર્યપદ્ધતિ અને માર્ગદર્શન',
-    activeIngCol: 'સક્રિય રાસાયણિક ઘટક અને ફોર્મ્યુલેશન'
+    activeIngCol: 'સક્રિય રાસાયણિક ઘટક અને ફોર્મ્યુલેશન',
+    tabFertilizer: 'ખાતર અને છાણિયું ખાતર',
+    shopSlipTitle: 'ખાતર-દવાના દુકાનદાર માટે સરળ ચિઠ્ઠી (દુકાનદારને બતાવો)',
+    fertilizersHeader: '1. આપવાના ખાતરો (Fertilizers)',
+    manuresHeader: '2. છાણિયું / જૈવિક ખાતર (Manures)',
+    spraysHeader: '3. છંટકાવની દવા (Medicine)',
+    avoidHeader: 'આ ખાતર/દવા ન આપવી (ચેતવણી)'
   }
 };
 

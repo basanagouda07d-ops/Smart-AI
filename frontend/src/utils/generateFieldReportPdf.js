@@ -64,7 +64,24 @@ export function generateFieldReportPdf(scanData, customOptions = {}) {
     imageUrl = window.location.origin + imageUrl;
   }
 
-  // 5. Resolve treatments and symptoms safely
+  // 5. Resolve shopkeeper-friendly fertilizers, manures, treatments & symptoms safely
+  const shopGuide =
+    scanData.shopkeeperGuide ||
+    matchedDisease.shopkeeperGuide ||
+    rawDisease.shopkeeperGuide || {
+      simpleProblem: diseaseName,
+      fertilizers: [
+        { name: 'Sulphate of Potash (0-0-50)', quantity: '5 g / liter spray or 25 kg / acre', purpose: 'Strengthens onion leaves and bulb quality' }
+      ],
+      manures: [
+        { name: 'Well-Rotted Vermicompost / Neem Cake', quantity: '400 kg compost + 150 kg Neem Cake / acre', purpose: 'Improves soil health and root immunity' }
+      ],
+      avoid: 'Avoid excess Urea / high-Nitrogen fertilizer during active leaf infection.'
+    };
+
+  const fertilizersList = Array.isArray(shopGuide.fertilizers) ? shopGuide.fertilizers : [];
+  const manuresList = Array.isArray(shopGuide.manures) ? shopGuide.manures : [];
+
   const organicTreatments = (Array.isArray(scanData.organicTreatments) && scanData.organicTreatments.length > 0)
     ? scanData.organicTreatments
     : (Array.isArray(matchedDisease.organicTreatments) ? matchedDisease.organicTreatments : []);
@@ -77,15 +94,21 @@ export function generateFieldReportPdf(scanData, customOptions = {}) {
     ? scanData.symptoms
     : (Array.isArray(matchedDisease.symptoms) ? matchedDisease.symptoms : []);
 
-  const spreadConditions = scanData.spreadConditions || matchedDisease.spreadConditions || {
-    temperature: '21°C - 30°C (70°F - 86°F)',
-    humidity: '> 85% relative humidity with free moisture',
-    vectors: 'Airborne fungal conidia, splashing rain, and thrips damage'
-  };
-
   const prevention = (Array.isArray(scanData.prevention) && scanData.prevention.length > 0)
     ? scanData.prevention
     : (Array.isArray(matchedDisease.prevention) ? matchedDisease.prevention : []);
+
+  const formatWithPumpDose = (rawDose) => {
+    const text = String(rawDose || '').trim();
+    if (!text) return 'As advised';
+    const match = text.match(/^(\d+(?:\.\d+)?)\s*(ml|g)\s*(?:\/|per)\s*l(?:iter)?/i);
+    if (!match) return text;
+    const perLiter = parseFloat(match[1]);
+    const unit = match[2];
+    if (!Number.isFinite(perLiter) || perLiter <= 0) return text;
+    const perPump = Number((perLiter * 15).toFixed(1));
+    return `${text}<div style="font-size:9px;color:#047857;font-weight:700;margin-top:2px;">(15L Pump: ${perPump} ${unit})</div>`;
+  };
 
   // 6. Build the printable document title
   const cleanDiseaseTag = (typeof diseaseName === 'string' ? diseaseName : 'onion_crop').replace(/[^a-zA-Z0-9]/g, '_');
@@ -593,6 +616,40 @@ export function generateFieldReportPdf(scanData, customOptions = {}) {
       margin-bottom: 2px;
     }
 
+    .avoid-box {
+      background: #fef2f2;
+      border: 1.5px solid #fca5a5;
+      border-radius: 8px;
+      padding: 8px 11px;
+      margin: 8px 0 10px 0;
+      font-size: 10px;
+      color: #991b1b;
+    }
+    .avoid-box strong {
+      color: #7f1d1d;
+      text-transform: uppercase;
+      font-size: 9.5px;
+      letter-spacing: 0.3px;
+    }
+    .type-pill {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 8.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+    .type-chem {
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fde68a;
+    }
+    .type-org {
+      background: #dcfce7;
+      color: #166534;
+      border: 1px solid #bbf7d0;
+    }
+
     /* Verification & Stamp Footer */
     .footer-seal-table {
       width: 100%;
@@ -662,159 +719,160 @@ export function generateFieldReportPdf(scanData, customOptions = {}) {
     <!-- Top Accent Bar -->
     <div class="top-accent-bar"></div>
 
-    <!-- Official Lab Header -->
+    <!-- Official Simple Header -->
     <table class="header-table">
       <tr>
         <td style="vertical-align: top;">
-          <h1 class="brand-title">AgriAI Onion Pathology Diagnostic Lab</h1>
-          <p class="brand-subtitle">Precision Foliar Biosecurity & Agrochemical Prescriptions</p>
-          <div class="doc-type-badge">Certified Crop Health & Supply Shop Field Report</div>
+          <h1 class="brand-title">AgriAI Onion Crop Medicine & Fertilizer Slip</h1>
+          <p class="brand-subtitle">Easy Prescription Sheet for Fertilizer & Agro Shopkeepers</p>
+          <div class="doc-type-badge">${t('presentToDealer')}</div>
         </td>
         <td style="vertical-align: top;" class="meta-box">
-          <div>Report Reference: <span class="meta-ref">${scanId}</span></div>
-          <div>Examination Date: <strong>${dateStr}</strong></div>
-          <div>Language / भाषा: <strong>${langInfo.nativeName} (${langInfo.name})</strong></div>
-          <div>Target Crop: <strong>Allium cepa (Bulb Onion)</strong></div>
-          <div>Grower / Location: <strong>${farmerName} (${farmLocation})</strong></div>
+          <div>Report ID: <span class="meta-ref">${scanId}</span></div>
+          <div>Date: <strong>${dateStr}</strong></div>
+          <div>Language: <strong>${langInfo.nativeName} (${langInfo.name})</strong></div>
+          <div>Crop: <strong>Onion (Bulb Crop)</strong></div>
+          <div>Farmer / Plot: <strong>${farmerName} (${farmLocation})</strong></div>
         </td>
       </tr>
     </table>
 
-    <!-- Diagnostic Overview: Scanned Leaf Image + Classification Details -->
+    <!-- Simple Crop Problem Summary -->
     <div class="diag-overview">
       <div class="image-pane">
         <div class="image-frame">
-          <img id="report-leaf-image" src="${imageUrl}" alt="Annotated Onion Foliage" onerror="this.onerror=null;this.src='/images/hero-onion.jpg';" />
-          <div class="hud-overlay">DNN SEGMENTATION &bull; ACTIVE</div>
-          <div class="hud-reticle"></div>
+          <img id="report-leaf-image" src="${imageUrl}" alt="Scanned Onion Leaf" onerror="this.onerror=null;this.src='/images/hero-onion.jpg';" />
         </div>
         <div class="image-caption">
-          Annotated ROI &bull; 50,176 Sensor Pixels Analyzed
+          Scanned Onion Leaf Photo
         </div>
       </div>
 
       <div class="diag-details">
         <div>
-          <div style="font-size: 10px; font-weight: 800; color: #059669; text-transform: uppercase; letter-spacing: 0.5px;">
-            Confirmed Diagnostic Classification
+          <div style="font-size: 10px; font-weight: 800; color: #059669; text-transform: uppercase; letter-spacing: 0.4px;">
+            Detected Crop Problem
           </div>
           <h2 class="disease-title">${diseaseName}</h2>
-          <div class="pathogen-name">Pathogen: ${scientificName}</div>
+          <div style="font-size: 12px; font-weight: 700; color: #1f2937; margin-top: 3px;">
+            ${shopGuide.simpleProblem || diseaseName}
+          </div>
+          <div class="pathogen-name">Scientific Name: ${scientificName}</div>
 
           <div class="badge-row">
-            <span class="stat-pill stat-pill-conf">
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              <span>${confidence}% Neural Confidence</span>
-            </span>
             <span class="stat-pill stat-pill-sev">
-              <span>Severity: ${severity}</span>
+              <span>${isHealthy ? 'Healthy Crop — Routine Nutrition Only' : `Severity: ${severity} (${severity === 'Severe' ? 'Treat Immediately' : 'Treat Early'})`}</span>
             </span>
-            <span class="stat-pill stat-pill-cat">
-              <span>${category}</span>
+            <span class="stat-pill stat-pill-conf">
+              <span>Match: ${confidence}%</span>
             </span>
           </div>
         </div>
 
         <div class="symptoms-box">
-          <div class="symptoms-title">Characteristic Diagnostic Symptoms Detected:</div>
+          <div class="symptoms-title">Visible Signs on Leaf:</div>
           <ul class="symptoms-list">
-            ${symptoms.slice(0, 3).map(s => `<li>${s}</li>`).join('')}
+            ${symptoms.slice(0, 2).map(s => `<li>${s}</li>`).join('')}
           </ul>
         </div>
       </div>
     </div>
 
-    <!-- Severity & Biophysical Metrics (Chlorophyll, Lesion Area, Coverage) -->
-    <div class="metrics-header">Quantitative Foliar Severity & Biophysical Metrics</div>
-    <div class="metrics-grid">
-      <div class="metric-card ${lesionArea > 20 ? 'alert' : ''}">
-        <div class="metric-label">Necrotic Lesion Area</div>
-        <div class="metric-value">${lesionArea}%</div>
-        <div class="metric-sub">Foliar Lamina Damage</div>
-      </div>
-
-      <div class="metric-card">
-        <div class="metric-label">Chlorophyll Index</div>
-        <div class="metric-value">${chlorophyllIndex} SPAD</div>
-        <div class="metric-sub">Photosynthetic Health</div>
-      </div>
-
-      <div class="metric-card">
-        <div class="metric-label">Canopy Density</div>
-        <div class="metric-value">${foliarCoverage}%</div>
-        <div class="metric-sub">Green Biomass Area</div>
-      </div>
-
-      <div class="metric-card">
-        <div class="metric-label">Microclimate Spread Risk</div>
-        <div class="metric-value" style="font-size: 13px; font-weight: 800; margin-top: 5px;">
-          ${severity === 'Severe' ? 'VERY HIGH' : (severity === 'High' ? 'ELEVATED' : 'MODERATE')}
-        </div>
-        <div class="metric-sub">${(spreadConditions?.temperature ? String(spreadConditions.temperature).split('(')[0] : '21°C - 30°C')}</div>
-      </div>
-    </div>
-
     <!-- ========================================================
-         OFFICIAL PRESCRIPTION SPRAY SCHEDULE FOR SUPPLY SHOP
+         SIMPLE SHOPKEEPER GIVE-LIST (FERTILIZERS, MANURES, SPRAYS)
     ======================================================== -->
     <div class="supply-shop-banner">
-      <h3>${t('supplyShopBanner')}</h3>
+      <h3>${t('shopSlipTitle')}</h3>
       <span class="badge">${t('presentToDealer')}</span>
     </div>
     <div class="supply-notice">
-      ${t('shopInstructions')}
+      <strong>Note for Shopkeeper:</strong> Please give the farmer the <strong>Fertilizers</strong>, <strong>Organic Manures</strong>, and <strong>Sprays / Medicines</strong> listed below for <strong>${diseaseName}</strong>. Quantities are shown per liter / per 15L spray pump / per acre.
     </div>
 
-    <!-- Chemical Prescription Table -->
-    <div class="section-subhead">${t('step1Chemical')}</div>
+    <!-- 1. Fertilizers to Give -->
+    <div class="section-subhead">${t('fertilizersHeader')}</div>
     <table class="rx-table">
       <thead>
         <tr>
-          <th style="width: 32%;">${t('activeIngCol')}</th>
-          <th style="width: 25%;">${t('dosageCol')}</th>
-          <th style="width: 28%;">${t('timingCol')}</th>
-          <th style="width: 15%;">${t('phiLabel')}</th>
+          <th style="width: 34%;">Fertilizer Name</th>
+          <th style="width: 32%;">How Much to Give / Dose</th>
+          <th style="width: 34%;">Why It Helps This Crop</th>
         </tr>
       </thead>
       <tbody>
-        ${chemicalTreatments.map(c => `
+        ${fertilizersList.map(f => `
           <tr>
+            <td class="active-ing"><strong>${f.name}</strong></td>
+            <td class="dosage-cell" style="white-space: normal;">${formatWithPumpDose(f.quantity)}</td>
+            <td style="font-size: 9.5px; color: #374151;">${f.purpose}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+
+    <!-- 2. Organic Manures to Give -->
+    <div class="section-subhead">${t('manuresHeader')}</div>
+    <table class="rx-table">
+      <thead>
+        <tr>
+          <th style="width: 34%;">Organic Manure / Bio-Input</th>
+          <th style="width: 32%;">Quantity Per Acre / Dose</th>
+          <th style="width: 34%;">Benefit for Crop & Soil</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${manuresList.map(m => `
+          <tr>
+            <td class="active-ing"><strong>${m.name}</strong></td>
+            <td class="dosage-cell" style="white-space: normal;">${formatWithPumpDose(m.quantity)}</td>
+            <td style="font-size: 9.5px; color: #374151;">${m.purpose}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+
+    <!-- 3. Medicine / Spray to Give -->
+    <div class="section-subhead">${t('spraysHeader')}</div>
+    <table class="rx-table">
+      <thead>
+        <tr>
+          <th style="width: 14%;">Type</th>
+          <th style="width: 30%;">Medicine / Spray Name</th>
+          <th style="width: 26%;">Dose (1L & 15L Pump)</th>
+          <th style="width: 30%;">How & When to Spray</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${chemicalTreatments.slice(0, 2).map(c => `
+          <tr>
+            <td><span class="type-pill type-chem">Medicine</span></td>
             <td class="active-ing">
               <strong>${c.name}</strong>
               <div style="font-size: 8.5px; color: #6b7280; font-weight: normal;">${c.stage || 'Foliar spray'}</div>
             </td>
-            <td class="dosage-cell">${c.dosage}</td>
-            <td style="font-size: 9.5px;">${c.interval}</td>
-            <td style="font-size: 9px; font-weight: 700; color: #b45309;">14 Days</td>
+            <td class="dosage-cell" style="white-space: normal;">${formatWithPumpDose(c.dosage)}</td>
+            <td style="font-size: 9.5px; color: #374151;">${c.interval || 'Repeat after 7-10 days if needed.'}</td>
           </tr>
         `).join('')}
-      </tbody>
-    </table>
-
-    <!-- Organic / Biological Spray Table -->
-    <div class="section-subhead">${t('step2Organic')}</div>
-    <table class="rx-table">
-      <thead>
-        <tr>
-          <th style="width: 32%;">${t('tabOrganic')}</th>
-          <th style="width: 25%;">${t('dosageCol')}</th>
-          <th style="width: 43%;">${t('actionCol')}</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${organicTreatments.map(o => `
+        ${organicTreatments.slice(0, 2).map(o => `
           <tr>
-            <td class="active-ing">
-              <strong>${o.title}</strong>
-            </td>
-            <td class="dosage-cell">${o.dosage}</td>
-            <td style="font-size: 9.5px; color: #4b5563;">${o.notes}</td>
+            <td><span class="type-pill type-org">Organic</span></td>
+            <td class="active-ing"><strong>${o.title}</strong></td>
+            <td class="dosage-cell" style="white-space: normal;">${formatWithPumpDose(o.dosage)}</td>
+            <td style="font-size: 9.5px; color: #374151;">${o.notes}</td>
           </tr>
         `).join('')}
       </tbody>
     </table>
 
-    <!-- Waxy Leaf Cuticle Spreader / Tank-Mix Notice -->
+    <!-- 4. Shopkeeper Warning: What NOT to Give -->
+    ${shopGuide.avoid ? `
+      <div class="avoid-box">
+        <strong>${t('avoidHeader')}:</strong> ${shopGuide.avoid}
+      </div>
+    ` : ''}
+
+    <!-- Simple Sticker / Tank Mixing Note -->
     <div class="tank-mix-box">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#854d0e" stroke-width="2.5" style="flex-shrink: 0; margin-top: 1px;">
         <circle cx="12" cy="12" r="10"></circle>
@@ -822,64 +880,59 @@ export function generateFieldReportPdf(scanData, customOptions = {}) {
         <line x1="12" y1="16" x2="12.01" y2="16"></line>
       </svg>
       <div>
-        ${t('waxyCuticleNotice')}
+        <strong>Important Mixing Tip:</strong> Onion leaves are waxy and slippery. Always give a <strong>Sticker / Spreader (0.5 ml/liter = 7.5 ml per 15L pump)</strong> to mix with sprays. Use ~200 liters of water per acre and avoid sprinkler irrigation.
       </div>
     </div>
 
-    <!-- Cultural & Preventive Agronomic Measures -->
+    <!-- Simple Field Care Tips -->
     <div class="prevent-grid">
       <div class="prevent-card">
-        <div class="prevent-card-title">Irrigation & Microclimate Control</div>
+        <div class="prevent-card-title">Simple Watering Tip</div>
         <ul>
-          <li>Cease all overhead sprinkler irrigation immediately. Free water on foliage accelerates spore proliferation.</li>
-          <li>Irrigate strictly during morning hours via subsurface drip or furrow systems.</li>
+          <li>Water only in the morning using drip or furrow irrigation.</li>
+          <li>Avoid overhead sprinklers while leaves are sick.</li>
         </ul>
       </div>
 
       <div class="prevent-card">
-        <div class="prevent-card-title">Sanitation & Cultural Practices</div>
+        <div class="prevent-card-title">Extra Crop Care</div>
         <ul>
           ${prevention.slice(0, 2).map(p => `<li>${p}</li>`).join('')}
         </ul>
       </div>
     </div>
 
-    <!-- Official Validation Seal & Signatures -->
+    <!-- Compact Verification Footer -->
     <table class="footer-seal-table">
       <tr>
         <td style="width: 75px; vertical-align: middle;">
-          <!-- Official Green Biosecurity Stamp SVG -->
           <svg class="seal-svg-box" viewBox="0 0 100 100">
             <circle cx="50" cy="50" r="46" fill="#f0fdf4" stroke="#059669" stroke-width="2" stroke-dasharray="3,2" />
             <circle cx="50" cy="50" r="40" fill="none" stroke="#059669" stroke-width="1.5" />
-            <path id="curve" d="M 18,50 A 32,32 0 1,1 82,50 A 32,32 0 1,1 18,50" fill="none"/>
-            <text font-size="7.5" font-weight="900" fill="#047857" letter-spacing="1.5">
-              <textPath href="#curve" startOffset="5%">AGRIAI PATHOLOGY LAB &bull; VERIFIED ONION BIOSECURITY &bull;</textPath>
-            </text>
-            <circle cx="50" cy="50" r="22" fill="#059669" />
-            <text x="50" y="47" font-size="7" font-weight="900" fill="#ffffff" text-anchor="middle">CERTIFIED</text>
-            <text x="50" y="56" font-size="6" font-weight="700" fill="#a7f3d0" text-anchor="middle">IPM 2026</text>
+            <circle cx="50" cy="50" r="24" fill="#059669" />
+            <text x="50" y="47" font-size="7" font-weight="900" fill="#ffffff" text-anchor="middle">AGRIAI</text>
+            <text x="50" y="56" font-size="6" font-weight="700" fill="#a7f3d0" text-anchor="middle">VERIFIED</text>
           </svg>
         </td>
         <td style="vertical-align: middle; padding-left: 10px;">
-          <div style="font-weight: 800; color: #064e3b; font-size: 10.5px;">AGRIAI EXTENSION BIOSECURITY VERIFICATION</div>
+          <div style="font-weight: 800; color: #064e3b; font-size: 10.5px;">AGRIAI FIELD PRESCRIPTION SUMMARY</div>
           <div style="font-size: 9px; color: #4b5563;">
-            Inference Engine: <strong>PyTorch CNN Foliar v2.4 (87.3% Validation Accuracy)</strong>
+            Lesion Damage: <strong>${lesionArea}%</strong> &bull; Green Health: <strong>${chlorophyllIndex}%</strong> &bull; Leaf Cover: <strong>${foliarCoverage}%</strong>
           </div>
-          <div style="font-size: 8.5px; font-family: monospace; color: #047857;">
-            Security Checksum: SHA256-${Math.random().toString(36).substring(2, 10).toUpperCase()}-${Date.now().toString(36).toUpperCase()}
+          <div style="font-size: 8.5px; color: #047857;">
+            Safe Wait Before Harvest (Chemical Sprays): ~14 Days (follow product label)
           </div>
         </td>
         <td style="width: 200px; text-align: right; vertical-align: bottom;">
           <div class="sign-box" style="margin-left: auto;"></div>
-          <div class="sign-caption">Certified Agronomist / Extension Officer</div>
-          <div style="font-size: 8px; color: #9ca3af;">Valid for 14 calendar days from examination date</div>
+          <div class="sign-caption">Agro Shop / Farmer Stamp</div>
+          <div style="font-size: 8px; color: #9ca3af;">Report ID: ${scanId}</div>
         </td>
       </tr>
     </table>
 
     <div class="disclaimer-text">
-      *PHI = Pre-Harvest Interval (withholding period between final chemical application and crop harvest). This field report is generated for registered farmers and authorized agrochemical dealers in compliance with Good Agricultural Practices (GAP) and Integrated Pest Management (IPM).
+      Always confirm bottle label doses for local brand strength and wear gloves/mask while spraying chemical medicines.
     </div>
 
   </div>
