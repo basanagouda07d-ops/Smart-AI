@@ -2,16 +2,20 @@ import axios from 'axios';
 import { diseasesData } from '../data/diseasesData';
 
 const PRODUCTION_API_URL = 'https://onion-disease-api.onrender.com';
-const isLocalBrowser =
-  typeof window !== 'undefined' &&
-  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
+const isPrivateLanHost =
+  /^(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(
+    hostname
+  );
 
 const RAW_VITE_API_URL = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
 export const API_BASE_URL =
   RAW_VITE_API_URL ||
-  (isLocalBrowser
-    ? (window.location.port === '5173' ? '' : 'http://127.0.0.1:8000')
-    : PRODUCTION_API_URL);
+  (import.meta.env.DEV && typeof window !== 'undefined' && window.location.port === '5173'
+    ? ''
+    : isPrivateLanHost
+      ? `http://${hostname}:8000`
+      : PRODUCTION_API_URL);
 
 /**
  * Resolves a backend-relative upload path (e.g. /uploads/scan.jpg) or full URL
@@ -113,17 +117,15 @@ export async function authRequestPasswordResetOtp(email) {
 }
 
 export async function authVerifyPasswordResetOtp(email, otp) {
-  const response = await apiClient.post('/api/auth/forgot-password/verify-otp', { email, otp });
-  return response.data;
+  return postWithWakeupRetry('/api/auth/forgot-password/verify-otp', { email, otp });
 }
 
 export async function authResetPassword(email, resetToken, newPassword) {
-  const response = await apiClient.post('/api/auth/forgot-password/reset-password', {
+  return postWithWakeupRetry('/api/auth/forgot-password/reset-password', {
     email,
     resetToken,
     newPassword
   });
-  return response.data;
 }
 
 /**

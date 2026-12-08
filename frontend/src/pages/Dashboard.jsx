@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatedCounter, modalOverlayVariant, modalContentVariant } from '../components/MotionPrimitives';
 import {
   LayoutDashboard,
   Users,
@@ -740,11 +742,11 @@ export default function Dashboard() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
 
                     {/* Card 1: Total Users (Light green pastel) */}
-                    <div className="bg-[#e8f7ee] border border-emerald-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between">
+                    <motion.div whileHover={{ y: -3 }} className="bg-[#e8f7ee] border border-emerald-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between transition-shadow hover:shadow-md">
                       <div>
                         <span className="text-xs font-bold text-gray-600">Total Users</span>
                         <div className="text-2xl sm:text-3xl font-black text-gray-900 mt-1">
-                          {totalUsersCount.toLocaleString()}
+                          <AnimatedCounter value={totalUsersCount} />
                         </div>
                         <div className="text-xs font-bold text-emerald-600 flex items-center gap-1 mt-1">
                           <span>{totalUsersCount > 0 ? `↑ ${totalUsersCount} registered` : '0 registered'}</span>
@@ -753,14 +755,14 @@ export default function Dashboard() {
                       <div className="w-13 h-13 rounded-2xl bg-[#22c55e] text-white flex items-center justify-center shadow-md">
                         <Users className="w-7 h-7" />
                       </div>
-                    </div>
+                    </motion.div>
 
                     {/* Card 2: Total Predictions (Light blue pastel) */}
-                    <div className="bg-[#ebf4fc] border border-blue-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between">
+                    <motion.div whileHover={{ y: -3 }} className="bg-[#ebf4fc] border border-blue-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between transition-shadow hover:shadow-md">
                       <div>
                         <span className="text-xs font-bold text-gray-600">Total Predictions</span>
                         <div className="text-2xl sm:text-3xl font-black text-gray-900 mt-1">
-                          {totalPredictionsCount.toLocaleString()}
+                          <AnimatedCounter value={totalPredictionsCount} />
                         </div>
                         <div className="text-xs font-bold text-blue-600 flex items-center gap-1 mt-1">
                           <span>{totalPredictionsCount > 0 ? `↑ ${totalPredictionsCount} scans` : '0%'}</span>
@@ -769,14 +771,14 @@ export default function Dashboard() {
                       <div className="w-13 h-13 rounded-2xl bg-[#0284c7] text-white flex items-center justify-center shadow-md">
                         <Scan className="w-7 h-7" />
                       </div>
-                    </div>
+                    </motion.div>
 
                     {/* Card 3: Diseased Plants (Light orange pastel) */}
-                    <div className="bg-[#fef4ea] border border-orange-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between">
+                    <motion.div whileHover={{ y: -3 }} className="bg-[#fef4ea] border border-orange-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between transition-shadow hover:shadow-md">
                       <div>
                         <span className="text-xs font-bold text-gray-600">Diseased Plants</span>
                         <div className="text-2xl sm:text-3xl font-black text-gray-900 mt-1">
-                          {diseasedDisplay.toLocaleString()}
+                          <AnimatedCounter value={diseasedDisplay} />
                         </div>
                         <div className="text-xs font-bold text-orange-600 flex items-center gap-1 mt-1">
                           <span>{diseasedDisplay > 0 ? `↑ ${diseasedDisplay} (${((diseasedDisplay / (totalPredictionsCount || 1)) * 100).toFixed(0)}%)` : '0%'}</span>
@@ -785,14 +787,14 @@ export default function Dashboard() {
                       <div className="w-13 h-13 rounded-2xl bg-[#ea580c] text-white flex items-center justify-center shadow-md">
                         <Bug className="w-7 h-7" />
                       </div>
-                    </div>
+                    </motion.div>
 
                     {/* Card 4: Healthy Plants (Light green pastel) */}
-                    <div className="bg-[#e8f7ee] border border-emerald-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between">
+                    <motion.div whileHover={{ y: -3 }} className="bg-[#e8f7ee] border border-emerald-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between transition-shadow hover:shadow-md">
                       <div>
                         <span className="text-xs font-bold text-gray-600">Healthy Plants</span>
                         <div className="text-2xl sm:text-3xl font-black text-gray-900 mt-1">
-                          {healthyDisplay.toLocaleString()}
+                          <AnimatedCounter value={healthyDisplay} />
                         </div>
                         <div className="text-xs font-bold text-emerald-600 flex items-center gap-1 mt-1">
                           <span>{healthyDisplay > 0 ? `↑ ${healthyDisplay} (${((healthyDisplay / (totalPredictionsCount || 1)) * 100).toFixed(0)}%)` : '0%'}</span>
@@ -801,7 +803,7 @@ export default function Dashboard() {
                       <div className="w-13 h-13 rounded-2xl bg-[#16a34a] text-white flex items-center justify-center shadow-md">
                         <Leaf className="w-7 h-7" />
                       </div>
-                    </div>
+                    </motion.div>
 
                   </div>
 
@@ -1776,9 +1778,22 @@ export default function Dashboard() {
       </footer>
 
       {/* Detail Modal */}
-      {viewDetailModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fadeIn">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-gray-200">
+      <AnimatePresence>
+        {viewDetailModal && (
+          <motion.div
+            variants={modalOverlayVariant}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs"
+          >
+            <motion.div
+              variants={modalContentVariant}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+              className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-gray-200"
+            >
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <div>
                 <span className="text-xs font-mono text-emerald-700 font-bold">{viewDetailModal.id}</span>
@@ -1837,9 +1852,10 @@ export default function Dashboard() {
                 <span>Download Field Report (PDF)</span>
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </motion.div>
+        </motion.div>
+        )}
+      </AnimatePresence>
 
     </div>
   );

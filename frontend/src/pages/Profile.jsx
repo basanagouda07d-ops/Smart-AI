@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   User,
   Mail,
@@ -31,6 +32,13 @@ import { getMyScanHistory, deleteScan, resolveBackendAssetUrl } from '../service
 import { diseasesData } from '../data/diseasesData';
 import { getLocalizedDisease, t } from '../data/translations';
 import { generateFieldReportPdf } from '../utils/generateFieldReportPdf';
+import {
+  AnimatedCounter,
+  StaggerGrid,
+  StaggerCard,
+  modalOverlayVariant,
+  modalContentVariant
+} from '../components/MotionPrimitives';
 
 function isHealthyScan(scan) {
   const id = String(scan?.diseaseId || '').toLowerCase();
@@ -266,45 +274,47 @@ export default function Profile() {
         </div>
 
         <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="glass-panel rounded-3xl p-5 border border-emerald-500/20 flex flex-col justify-between">
+          <motion.div whileHover={{ y: -3 }} className="glass-panel rounded-3xl p-5 border border-emerald-500/20 flex flex-col justify-between">
             <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
               <FileText className="w-5 h-5" />
             </div>
             <div className="mt-4">
-              <div className="text-3xl font-black text-white">{stats.total}</div>
+              <div className="text-3xl font-black text-white"><AnimatedCounter value={stats.total} /></div>
               <div className="text-xs text-gray-400 mt-0.5">Total Saved Scans</div>
             </div>
-          </div>
+          </motion.div>
 
-          <div className="glass-panel rounded-3xl p-5 border border-emerald-500/20 flex flex-col justify-between">
+          <motion.div whileHover={{ y: -3 }} className="glass-panel rounded-3xl p-5 border border-emerald-500/20 flex flex-col justify-between">
             <div className="w-10 h-10 rounded-xl bg-green-500/15 border border-green-500/30 flex items-center justify-center text-green-400">
               <CheckCircle2 className="w-5 h-5" />
             </div>
             <div className="mt-4">
-              <div className="text-3xl font-black text-emerald-300">{stats.healthy}</div>
+              <div className="text-3xl font-black text-emerald-300"><AnimatedCounter value={stats.healthy} /></div>
               <div className="text-xs text-gray-400 mt-0.5">Healthy Diagnoses</div>
             </div>
-          </div>
+          </motion.div>
 
-          <div className="glass-panel rounded-3xl p-5 border border-amber-500/20 flex flex-col justify-between">
+          <motion.div whileHover={{ y: -3 }} className="glass-panel rounded-3xl p-5 border border-amber-500/20 flex flex-col justify-between">
             <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
               <AlertTriangle className="w-5 h-5" />
             </div>
             <div className="mt-4">
-              <div className="text-3xl font-black text-amber-300">{stats.infected}</div>
+              <div className="text-3xl font-black text-amber-300"><AnimatedCounter value={stats.infected} /></div>
               <div className="text-xs text-gray-400 mt-0.5">Disease Alerts</div>
             </div>
-          </div>
+          </motion.div>
 
-          <div className="glass-panel rounded-3xl p-5 border border-cyan-500/20 flex flex-col justify-between">
+          <motion.div whileHover={{ y: -3 }} className="glass-panel rounded-3xl p-5 border border-cyan-500/20 flex flex-col justify-between">
             <div className="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
               <Activity className="w-5 h-5" />
             </div>
             <div className="mt-4">
-              <div className="text-3xl font-black text-cyan-300">{stats.avgConfidence}%</div>
+              <div className="text-3xl font-black text-cyan-300">
+                <AnimatedCounter value={Number(stats.avgConfidence) || 0} decimals={1} suffix="%" />
+              </div>
               <div className="text-xs text-gray-400 mt-0.5">Avg AI Confidence</div>
             </div>
-          </div>
+          </motion.div>
         </div>
       </div>
 
@@ -374,9 +384,20 @@ export default function Profile() {
         )}
 
         {loading ? (
-          <div className="py-16 flex flex-col items-center justify-center gap-3 text-gray-400 text-xs">
-            <div className="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
-            <span>Loading your stored crop scans and detection reports...</span>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+            {[0, 1, 2].map((skeletonIdx) => (
+              <div
+                key={skeletonIdx}
+                className="rounded-2xl bg-[#04150b]/80 border border-emerald-500/15 overflow-hidden animate-pulse"
+              >
+                <div className="h-44 bg-emerald-950/50" />
+                <div className="p-4 space-y-3">
+                  <div className="h-4 w-2/3 rounded bg-emerald-900/40" />
+                  <div className="h-3 w-1/2 rounded bg-emerald-900/30" />
+                  <div className="h-9 rounded-xl bg-emerald-900/30 mt-3" />
+                </div>
+              </div>
+            ))}
           </div>
         ) : filteredScans.length === 0 ? (
           <div className="py-14 px-4 text-center rounded-2xl bg-[#04150b]/70 border border-emerald-500/15 space-y-3">
@@ -402,13 +423,13 @@ export default function Profile() {
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+          <StaggerGrid className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
             {filteredScans.map((scan) => {
               const healthy = isHealthyScan(scan);
               return (
-                <div
+                <StaggerCard
                   key={scan.id}
-                  className="rounded-2xl bg-[#04150b]/90 border border-emerald-500/20 hover:border-emerald-400/45 transition-all overflow-hidden flex flex-col"
+                  className="rounded-2xl bg-[#04150b]/90 border border-emerald-500/20 hover:border-emerald-400/50 hover:shadow-[0_12px_30px_rgba(16,185,129,0.16)] transition-all overflow-hidden flex flex-col"
                 >
                   <div className="relative h-44 bg-black">
                     <img
@@ -503,17 +524,30 @@ export default function Profile() {
                       </button>
                     </div>
                   </div>
-                </div>
+                </StaggerCard>
               );
             })}
-          </div>
+          </StaggerGrid>
         )}
       </div>
 
       {/* Full Detection Report Modal for Future Viewing & Prescription Reference */}
-      {selectedReport && reportDiseaseMeta && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fadeIn">
-          <div className="bg-[#05170d] border border-emerald-500/40 rounded-3xl max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-2xl relative">
+      <AnimatePresence>
+        {selectedReport && reportDiseaseMeta && (
+          <motion.div
+            variants={modalOverlayVariant}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md"
+          >
+            <motion.div
+              variants={modalContentVariant}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+              className="bg-[#05170d] border border-emerald-500/40 rounded-3xl max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-2xl relative"
+            >
 
             {/* Sticky Modal Header */}
             <div className="sticky top-0 z-10 bg-[#05170d]/95 backdrop-blur-md border-b border-emerald-500/20 px-6 py-4 flex items-center justify-between gap-4">
@@ -815,9 +849,10 @@ export default function Profile() {
                 </button>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          </motion.div>
+        </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

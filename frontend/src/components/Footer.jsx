@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 export default function Footer() {
   const { isAdmin } = useAuth();
   return (
-    <footer className="relative bg-[#020904] border-t border-emerald-500/20 pt-16 pb-12 overflow-hidden">
+    <footer className="relative bg-[#061e12] border-t border-emerald-400/25 pt-16 pb-12 overflow-hidden">
       {/* Background ambient lighting */}
       <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[800px] h-40 bg-emerald-600/10 rounded-full blur-[140px] pointer-events-none" />
 

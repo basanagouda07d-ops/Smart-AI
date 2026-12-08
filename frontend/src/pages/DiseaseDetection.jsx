@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   Upload,
   Camera,
@@ -30,6 +31,7 @@ import { useAuth, extractApiError } from '../context/AuthContext';
 import { validateOnionImage } from '../utils/onionImageValidator';
 import { generateFieldReportPdf } from '../utils/generateFieldReportPdf';
 import { useLanguage } from '../context/LanguageContext';
+import { AnimatedCounter, MOTION_EASE } from '../components/MotionPrimitives';
 
 export default function DiseaseDetection() {
   const location = useLocation();
@@ -398,13 +400,14 @@ export default function DiseaseDetection() {
             {!isWebcamActive && (
               <>
                 {!imagePreviewUrl ? (
-                  <div
+                  <motion.div
+                    whileHover={{ scale: 1.008 }}
                     onDragOver={handleDragOver}
                     onDragLeave={handleDragLeave}
                     onDrop={handleDrop}
                     onClick={() => fileInputRef.current?.click()}
                     className={`relative aspect-[4/3] rounded-2xl border-2 border-dashed transition-all flex flex-col items-center justify-center p-8 text-center cursor-pointer group ${isDragging
-                        ? 'border-emerald-400 bg-emerald-500/15 scale-[1.01]'
+                        ? 'border-emerald-400 bg-emerald-500/15 scale-[1.01] shadow-[0_0_30px_rgba(52,211,153,0.25)]'
                         : 'border-emerald-500/30 hover:border-emerald-400/60 bg-[#04130a]/60 hover:bg-[#071f11]/60'
                       }`}
                   >
@@ -416,12 +419,12 @@ export default function DiseaseDetection() {
                       className="hidden"
                     />
 
-                    <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 group-hover:scale-110 group-hover:shadow-[0_0_25px_rgba(34,197,94,0.4)] transition-all mb-4">
+                    <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 group-hover:scale-110 group-hover:shadow-[0_0_25px_rgba(34,197,94,0.4)] transition-all mb-4 animate-float-slow">
                       <Upload className="w-8 h-8 stroke-[2.2]" />
                     </div>
 
                     <h4 className="text-base font-bold text-white mb-1">
-                      Drag & Drop Onion Image Here
+                      Drag &amp; Drop Onion Image Here
                     </h4>
                     <p className="text-xs text-gray-400 max-w-xs mb-4">
                       Supports JPG, PNG, WEBP up to 25MB. High resolution close-ups yield highest accuracy.
@@ -443,27 +446,75 @@ export default function DiseaseDetection() {
                         <span>Use Camera</span>
                       </button>
                     </div>
-                  </div>
+                  </motion.div>
                 ) : (
-                  /* Preview with Holographic Scanner Overlay */
-                  <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-black border border-emerald-500/40 shadow-[0_0_30px_rgba(16,185,129,0.2)]">
-                    <img
+                  /* Preview with Smooth Zoom-In, Laser Scanner & Detected Region Bounding Overlay */
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.94 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ duration: 0.35, ease: MOTION_EASE }}
+                    className={`relative aspect-[4/3] rounded-2xl overflow-hidden bg-black border transition-colors ${
+                      isScanning
+                        ? 'border-emerald-400 shadow-[0_0_35px_rgba(52,211,153,0.4)]'
+                        : 'border-emerald-500/40 shadow-[0_0_30px_rgba(16,185,129,0.2)]'
+                    }`}
+                  >
+                    <motion.img
+                      initial={{ scale: 1.04 }}
+                      animate={{ scale: 1 }}
+                      transition={{ duration: 0.45, ease: MOTION_EASE }}
                       src={imagePreviewUrl}
                       alt="Crop Foliage Preview"
                       className="w-full h-full object-cover"
                     />
 
-                    {/* Laser Scanner Effect when Scanning */}
-                    {isScanning && (
-                      <div className="absolute inset-0 bg-emerald-950/20 backdrop-blur-[1px] pointer-events-none">
-                        <div className="absolute top-[15%] left-[20%] w-[60%] h-[70%] border-2 border-emerald-400 rounded-2xl shadow-[0_0_25px_rgba(34,197,94,0.5)]">
-                          <div className="absolute -top-1.5 -left-1.5 w-5 h-5 border-t-3 border-l-3 border-emerald-300" />
-                          <div className="absolute -top-1.5 -right-1.5 w-5 h-5 border-t-3 border-r-3 border-emerald-300" />
-                          <div className="absolute -bottom-1.5 -left-1.5 w-5 h-5 border-b-3 border-l-3 border-emerald-300" />
-                          <div className="absolute -bottom-1.5 -right-1.5 w-5 h-5 border-b-3 border-r-3 border-emerald-300" />
-                          <div className="absolute inset-x-0 h-1 bg-gradient-to-r from-transparent via-emerald-300 to-transparent scanner-laser shadow-[0_0_15px_#4ade80]" />
+                    {/* Laser Scanner + Rotating Processing Ring when Scanning */}
+                    <AnimatePresence>
+                      {isScanning && (
+                        <motion.div
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          className="absolute inset-0 bg-emerald-950/25 pointer-events-none"
+                        >
+                          <div className="absolute top-[15%] left-[20%] w-[60%] h-[70%] border-2 border-emerald-400 rounded-2xl shadow-[0_0_25px_rgba(34,197,94,0.5)]">
+                            <div className="absolute -top-1.5 -left-1.5 w-5 h-5 border-t-3 border-l-3 border-emerald-300" />
+                            <div className="absolute -top-1.5 -right-1.5 w-5 h-5 border-t-3 border-r-3 border-emerald-300" />
+                            <div className="absolute -bottom-1.5 -left-1.5 w-5 h-5 border-b-3 border-l-3 border-emerald-300" />
+                            <div className="absolute -bottom-1.5 -right-1.5 w-5 h-5 border-b-3 border-r-3 border-emerald-300" />
+                            <div className="absolute inset-x-0 h-1 bg-gradient-to-r from-transparent via-emerald-300 to-transparent scanner-laser shadow-[0_0_15px_#4ade80]" />
+                            {/* Rotating AI Processing Reticle */}
+                            <div className="absolute inset-0 flex items-center justify-center">
+                              <div className="w-14 h-14 rounded-full border-2 border-dashed border-emerald-300/80 animate-spin-slow" />
+                            </div>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+
+                    {/* Animated Bounding Region Overlay after Real Detection Result */}
+                    {!isScanning && detectionResult && (
+                      <motion.div
+                        initial={{ opacity: 0, scale: 0.88 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={{ duration: 0.35, ease: MOTION_EASE }}
+                        className={`absolute top-[18%] left-[22%] w-[56%] h-[62%] rounded-xl border-2 pointer-events-none ${
+                          detectionResult.id === 'healthy'
+                            ? 'border-emerald-400/85 shadow-[0_0_20px_rgba(52,211,153,0.4)]'
+                            : 'border-amber-400/90 shadow-[0_0_22px_rgba(251,191,36,0.45)]'
+                        }`}
+                      >
+                        <div
+                          className={`-mt-6 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-bold font-mono shadow-md ${
+                            detectionResult.id === 'healthy'
+                              ? 'bg-emerald-500 text-black'
+                              : 'bg-amber-400 text-black'
+                          }`}
+                        >
+                          <span>{locResult ? locResult.name : detectionResult.name}</span>
+                          <span>&bull; {detectionResult.confidence}%</span>
                         </div>
-                      </div>
+                      </motion.div>
                     )}
 
                     {/* Top Status Pill on Image */}
@@ -487,7 +538,7 @@ export default function DiseaseDetection() {
                     <div className="absolute bottom-3 right-3 flex items-center gap-2">
                       <button
                         onClick={() => fileInputRef.current?.click()}
-                        className="px-3 py-1.5 rounded-xl bg-black/75 hover:bg-black/95 text-xs text-gray-200 border border-emerald-500/30 font-medium transition-colors"
+                        className="px-3 py-1.5 rounded-xl bg-black/75 hover:bg-black/95 text-xs text-gray-200 border border-emerald-500/30 font-medium transition-colors cursor-pointer"
                       >
                         Change Image
                       </button>
@@ -499,7 +550,7 @@ export default function DiseaseDetection() {
                         className="hidden"
                       />
                     </div>
-                  </div>
+                  </motion.div>
                 )}
               </>
             )}
@@ -674,7 +725,7 @@ export default function DiseaseDetection() {
                       <div className="flex flex-col items-end">
                         <span className="text-[11px] font-medium text-gray-400">{t('accuracyScore')}</span>
                         <div className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-green-300">
-                          {detectionResult.confidence}%
+                          <AnimatedCounter value={Number(detectionResult.confidence) || 0} decimals={1} suffix="%" />
                         </div>
                         <span className="text-[10px] text-emerald-400/80 font-mono">
                           Latency: {detectionResult.inferenceTimeMs}ms
@@ -755,10 +806,12 @@ export default function DiseaseDetection() {
                           <span className="font-mono font-bold text-emerald-400">{item.probability}%</span>
                         </div>
                         <div className="w-full h-1.5 rounded-full bg-emerald-950 overflow-hidden">
-                          <div
+                          <motion.div
+                            initial={{ width: 0 }}
+                            animate={{ width: `${item.probability}%` }}
+                            transition={{ duration: 0.55, delay: idx * 0.06, ease: MOTION_EASE }}
                             className={`h-full rounded-full ${idx === 0 ? 'bg-gradient-to-r from-emerald-400 to-green-300' : 'bg-emerald-700/50'
                               }`}
-                            style={{ width: `${item.probability}%` }}
                           />
                         </div>
                       </div>

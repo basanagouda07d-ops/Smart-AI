@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import HeroSection from '../components/HeroSection';
 import FeedbackSection from '../components/FeedbackSection';
 import { diseasesData } from '../data/diseasesData';
+import { RevealSection, StaggerGrid, StaggerCard } from '../components/MotionPrimitives';
 import {
   Scan,
   Cpu,
@@ -43,16 +45,20 @@ export default function Home() {
     }
   ];
 
-  const featuredDiseases = diseasesData.slice(0, 4);
+  // Priority 6 diseases requested on landing overview + encyclopedia
+  const featuredIds = ['purple_blotch', 'stemphylium_blight', 'downy_mildew', 'anthracnose', 'fusarium_rot', 'healthy'];
+  const featuredDiseases = featuredIds
+    .map((id) => diseasesData.find((d) => d.id === id))
+    .filter(Boolean);
 
   return (
     <div className="space-y-24 pb-20">
       {/* 1. Hero Section */}
       <HeroSection />
 
-      {/* 2. Direct Field Upload & Disease Overview Section */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="relative rounded-3xl p-8 sm:p-12 overflow-hidden bg-gradient-to-r from-[#061e12] via-[#092918] to-[#061e12] border border-emerald-500/30 shadow-[0_0_50px_rgba(16,185,129,0.15)]">
+      {/* 2. Direct Field Upload & Highlighted Disease Cards */}
+      <RevealSection className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="relative rounded-3xl p-8 sm:p-12 overflow-hidden bg-gradient-to-r from-[#0a311e] via-[#104229] to-[#0a311e] border border-emerald-400/30 shadow-[0_0_50px_rgba(16,185,129,0.18)]">
           <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-500/10 rounded-full blur-[100px] pointer-events-none" />
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
@@ -67,26 +73,38 @@ export default function Home() {
                 Take a direct smartphone photo or upload an image from your harvest. The system validates foliar chlorophyll, saves your image in the backend database, and computes exact pathogen probabilities.
               </p>
 
-              {/* Pathology Classes Supported */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3">
+              {/* 6 Key Onion Pathology Cards with Hover Glow & Staggered Reveal */}
+              <StaggerGrid className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-3">
                 {featuredDiseases.map((d) => (
-                  <div
+                  <StaggerCard
                     key={d.id}
-                    className="p-3 rounded-2xl bg-[#031309]/80 border border-emerald-500/25 flex flex-col justify-between"
+                    onClick={() => navigate('/diseases', { state: { diseaseId: d.id } })}
+                    className="p-3.5 rounded-2xl bg-[#072617]/85 border border-emerald-400/25 hover:border-emerald-300/60 hover:shadow-[0_0_24px_rgba(16,185,129,0.22)] flex flex-col justify-between cursor-pointer transition-colors group"
                   >
                     <div>
-                      <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">{d.severity}</span>
-                      <h4 className="text-xs font-bold text-white mt-0.5 truncate">{d.name}</h4>
+                      <span className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-md border uppercase tracking-wider ${d.severityColor}`}>
+                        {d.severity}
+                      </span>
+                      <h4 className="text-xs font-bold text-white mt-2 group-hover:text-emerald-300 transition-colors truncate">
+                        {d.name}
+                      </h4>
                       <p className="text-[10px] text-gray-400 italic truncate mt-0.5">{d.scientificName}</p>
                     </div>
-                    <span className="text-[10px] text-emerald-300/80 mt-2 font-mono">Trained Neural Class</span>
-                  </div>
+                    <span className="text-[10px] text-emerald-300/80 mt-2 font-mono flex items-center justify-between">
+                      <span>{d.defaultConfidence}%</span>
+                      <ArrowRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+                    </span>
+                  </StaggerCard>
                 ))}
-              </div>
+              </StaggerGrid>
             </div>
 
-            <div className="lg:col-span-5 flex flex-col items-center justify-center p-6 rounded-2xl bg-[#04120a]/80 border border-emerald-500/30 text-center space-y-4">
-              <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shadow-[0_0_20px_rgba(34,197,94,0.3)]">
+            <motion.div
+              whileHover={{ y: -3 }}
+              transition={{ duration: 0.25 }}
+              className="lg:col-span-5 flex flex-col items-center justify-center p-6 rounded-2xl bg-[#072617]/85 border border-emerald-400/30 text-center space-y-4"
+            >
+              <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shadow-[0_0_20px_rgba(34,197,94,0.3)] animate-float-slow">
                 <Upload className="w-8 h-8 stroke-[2.2]" />
               </div>
               <div>
@@ -95,20 +113,22 @@ export default function Home() {
                   Upload high-res JPG, PNG, or WEBP or use your device camera. Photos are securely stored and analyzed in milliseconds.
                 </p>
               </div>
-              <button
+              <motion.button
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.97 }}
                 onClick={() => navigate('/detect')}
-                className="w-full glow-btn py-3 rounded-xl font-bold text-sm text-black flex items-center justify-center gap-2"
+                className="w-full glow-btn py-3 rounded-xl font-bold text-sm text-black flex items-center justify-center gap-2 cursor-pointer"
               >
                 <span>Launch Disease Detection Lab</span>
                 <ArrowRight className="w-4 h-4 stroke-[2.5]" />
-              </button>
-            </div>
+              </motion.button>
+            </motion.div>
           </div>
         </div>
-      </section>
+      </RevealSection>
 
       {/* 3. How It Works (3 Steps) */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+      <RevealSection className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
         <div className="text-center space-y-3 max-w-2xl mx-auto">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-bold uppercase tracking-wider border border-emerald-500/20">
             Intelligent Workflow
@@ -121,9 +141,8 @@ export default function Home() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {/* Step 1 */}
-          <div className="glass-card rounded-2xl p-7 relative group hover:border-emerald-500/60 transition-all duration-300">
+        <StaggerGrid className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <StaggerCard className="glass-panel glass-card-hover rounded-2xl p-7 relative group">
             <div className="w-12 h-12 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-lg mb-5 group-hover:scale-110 transition-transform">
               1
             </div>
@@ -131,34 +150,32 @@ export default function Home() {
             <p className="text-gray-400 text-sm leading-relaxed">
               Snap a leaf close-up directly in the field using your smartphone or upload a batch of crop photographs.
             </p>
-          </div>
+          </StaggerCard>
 
-          {/* Step 2 */}
-          <div className="glass-card rounded-2xl p-7 relative group hover:border-emerald-500/60 transition-all duration-300">
+          <StaggerCard className="glass-panel glass-card-hover rounded-2xl p-7 relative group">
             <div className="w-12 h-12 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-lg mb-5 group-hover:scale-110 transition-transform">
               2
             </div>
             <h3 className="text-xl font-bold text-white mb-2">Neural Vision Analysis</h3>
             <p className="text-gray-400 text-sm leading-relaxed">
-              MobileNetV2 deep neural network segments foliar tissue, isolates necrotic lesions, and computes diagnostic probabilities.
+              Deep neural vision validates onion foliage, isolates lesions, and computes exact diagnostic probabilities.
             </p>
-          </div>
+          </StaggerCard>
 
-          {/* Step 3 */}
-          <div className="glass-card rounded-2xl p-7 relative group hover:border-emerald-500/60 transition-all duration-300">
+          <StaggerCard className="glass-panel glass-card-hover rounded-2xl p-7 relative group">
             <div className="w-12 h-12 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-lg mb-5 group-hover:scale-110 transition-transform">
               3
             </div>
             <h3 className="text-xl font-bold text-white mb-2">Targeted Treatment</h3>
             <p className="text-gray-400 text-sm leading-relaxed">
-              Receive tailored chemical, biological, and cultural protocols with exact dosage guidelines and recovery timelines.
+              Receive tailored fertilizer, manure, organic, and chemical prescriptions with simple agro-shop slip PDFs.
             </p>
-          </div>
-        </div>
-      </section>
+          </StaggerCard>
+        </StaggerGrid>
+      </RevealSection>
 
       {/* 5. Frequently Asked Questions */}
-      <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+      <RevealSection className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         <div className="text-center space-y-2">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-bold uppercase tracking-wider border border-emerald-500/20">
             <HelpCircle className="w-3.5 h-3.5" /> Support & Science
@@ -172,11 +189,11 @@ export default function Home() {
           {faqs.map((faq, idx) => (
             <div
               key={idx}
-              className="glass-card rounded-2xl overflow-hidden border border-emerald-500/20 transition-colors"
+              className="glass-panel rounded-2xl overflow-hidden border border-emerald-500/20 transition-colors"
             >
               <button
                 onClick={() => setActiveFaq(activeFaq === idx ? null : idx)}
-                className="w-full p-5 text-left flex items-center justify-between text-white font-semibold text-sm sm:text-base hover:text-emerald-300 transition-colors"
+                className="w-full p-5 text-left flex items-center justify-between text-white font-semibold text-sm sm:text-base hover:text-emerald-300 transition-colors cursor-pointer"
               >
                 <span>{faq.q}</span>
                 <ChevronDown
@@ -184,18 +201,30 @@ export default function Home() {
                     }`}
                 />
               </button>
-              {activeFaq === idx && (
-                <div className="px-5 pb-5 text-gray-300 text-xs sm:text-sm leading-relaxed border-t border-emerald-500/10 pt-3 animate-fadeIn">
-                  {faq.a}
-                </div>
-              )}
+              <AnimatePresence initial={false}>
+                {activeFaq === idx && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.25 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="px-5 pb-5 text-gray-300 text-xs sm:text-sm leading-relaxed border-t border-emerald-500/10 pt-3">
+                      {faq.a}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           ))}
         </div>
-      </section>
+      </RevealSection>
 
       {/* 6. Grower Community Feedback & Reviews Section */}
-      <FeedbackSection />
+      <RevealSection>
+        <FeedbackSection />
+      </RevealSection>
 
     </div>
   );

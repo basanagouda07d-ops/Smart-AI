@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   Sprout,
   Scan,
@@ -24,9 +25,17 @@ export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
   const navigate = useNavigate();
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
   const { language, setLanguage, languages, currentLanguageInfo } = useLanguage();
+
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 16);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const navItems = [
     { name: 'Home', path: '/', icon: HomeIcon },
@@ -44,29 +53,41 @@ export default function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-50 backdrop-blur-xl bg-[#041009]/85 border-b border-emerald-500/15 transition-all">
+    <header
+      className={`sticky top-0 z-50 transition-all duration-300 ${
+        isScrolled
+          ? 'backdrop-blur-xl bg-[#072617]/90 border-b border-emerald-400/25 shadow-[0_8px_30px_rgba(2,20,10,0.45)]'
+          : 'bg-[#092d1b]/35 backdrop-blur-sm border-b border-emerald-500/10'
+      }`}
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-20">
 
           {/* Logo Section */}
-          <Link to="/" className="flex items-center gap-3 group">
-            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-400 to-green-600 flex items-center justify-center shadow-[0_0_20px_rgba(34,197,94,0.4)] group-hover:scale-105 transition-transform duration-300">
-              <Sprout className="w-7 h-7 text-black stroke-[2.2]" />
-            </div>
-            <div className="flex flex-col">
-              <div className="flex items-center gap-1.5">
-                <span className="text-2xl font-extrabold tracking-tight text-white font-sans">
-                  Agri<span className="text-emerald-400">AI</span>
-                </span>
-                <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                  v2.0
+          <motion.div
+            initial={{ opacity: 0, x: -12 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.4 }}
+          >
+            <Link to="/" className="flex items-center gap-3 group">
+              <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-400 to-green-600 flex items-center justify-center shadow-[0_0_20px_rgba(34,197,94,0.4)] group-hover:scale-105 transition-transform duration-300">
+                <Sprout className="w-7 h-7 text-black stroke-[2.2]" />
+              </div>
+              <div className="flex flex-col">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-2xl font-extrabold tracking-tight text-white font-sans">
+                    Agri<span className="text-emerald-400">AI</span>
+                  </span>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    v2.0
+                  </span>
+                </div>
+                <span className="text-[11px] font-medium text-emerald-400/80 tracking-wide">
+                  Smart Farming. Better Tomorrow.
                 </span>
               </div>
-              <span className="text-[11px] font-medium text-emerald-400/80 tracking-wide">
-                Smart Farming. Better Tomorrow.
-              </span>
-            </div>
-          </Link>
+            </Link>
+          </motion.div>
 
           {/* Center Navigation Links (Desktop) */}
           <nav className="hidden md:flex items-center gap-1 bg-[#071d11]/70 border border-emerald-500/20 rounded-full px-3 py-1.5 backdrop-blur-md shadow-inner">
@@ -78,18 +99,28 @@ export default function Navbar() {
                   to={item.path}
                   end={item.path === '/'}
                   className={({ isActive }) =>
-                    `flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-full transition-all duration-200 ${isActive
-                      ? 'bg-emerald-700/40 text-emerald-300 border border-emerald-400/30 shadow-[0_0_15px_rgba(34,197,94,0.25)] font-semibold'
-                      : 'text-gray-300 hover:text-white hover:bg-emerald-900/30'
+                    `relative group flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-full transition-transform duration-200 hover:scale-[1.03] ${
+                      isActive
+                        ? 'text-emerald-300 font-semibold'
+                        : 'text-gray-300 hover:text-white'
                     }`
                   }
                 >
-                  <Icon className="w-4 h-4 stroke-[2]" />
-                  <span>{item.name}</span>
-                  {item.badge && (
-                    <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded-full bg-red-500/20 text-red-300 border border-red-500/30">
-                      {item.badge}
-                    </span>
+                  {({ isActive }) => (
+                    <>
+                      {isActive && (
+                        <motion.span
+                          layoutId="nav-active-pill"
+                          transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                          className="absolute inset-0 rounded-full bg-emerald-700/40 border border-emerald-400/35 shadow-[0_0_15px_rgba(34,197,94,0.25)] -z-0"
+                        />
+                      )}
+                      <Icon className="w-4 h-4 stroke-[2] relative z-10" />
+                      <span className="relative z-10">{item.name}</span>
+                      {!isActive && (
+                        <span className="absolute bottom-1 left-4 right-4 h-[1.5px] bg-emerald-400/80 scale-x-0 group-hover:scale-x-100 transition-transform duration-200 origin-left rounded-full" />
+                      )}
+                    </>
                   )}
                 </NavLink>
               );
@@ -252,8 +283,15 @@ export default function Navbar() {
       </div>
 
       {/* Mobile Dropdown Menu */}
-      {mobileMenuOpen && (
-        <div className="md:hidden bg-[#05170d] border-b border-emerald-500/20 px-4 pt-3 pb-6 space-y-2 animate-fadeIn">
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2 }}
+            className="md:hidden bg-[#05170d]/95 backdrop-blur-xl border-b border-emerald-500/20 px-4 pt-3 pb-6 space-y-2"
+          >
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -346,8 +384,9 @@ export default function Navbar() {
               </div>
             )}
           </div>
-        </div>
-      )}
+        </motion.div>
+        )}
+      </AnimatePresence>
     </header>
   );
 }

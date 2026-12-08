@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
+import { BotanicalAmbientBackdrop, MOTION_EASE } from '../components/MotionPrimitives';
 import {
   Mail,
   Lock,
@@ -102,9 +104,8 @@ export default function Login() {
   return (
     <div className="min-h-screen bg-[#07130b] text-gray-100 flex flex-col justify-between relative overflow-hidden font-sans">
 
-      {/* Subtle ambient glow */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-emerald-500/10 rounded-full blur-[140px] pointer-events-none" />
-      <div className="absolute bottom-0 right-1/4 w-[400px] h-[300px] bg-green-500/5 rounded-full blur-[120px] pointer-events-none" />
+      {/* Subtle ambient botanical glow */}
+      <BotanicalAmbientBackdrop variant="subtle" />
 
       {/* Top Simple Header */}
       <header className="relative z-10 max-w-6xl mx-auto w-full px-6 py-6 flex items-center justify-between">
@@ -126,9 +127,14 @@ export default function Login() {
         </Link>
       </header>
 
-      {/* Main Content: Clean Centered Card */}
+      {/* Main Content: Clean Centered Glassmorphism Card */}
       <main className="relative z-10 flex-grow flex items-center justify-center px-4 py-8">
-        <div className="w-full max-w-md bg-[#0c1f13] border border-emerald-500/20 rounded-3xl p-8 sm:p-10 shadow-[0_20px_50px_rgba(0,0,0,0.6)] space-y-6">
+        <motion.div
+          initial={{ opacity: 0, y: 18, scale: 0.985 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.42, ease: MOTION_EASE }}
+          className="w-full max-w-md bg-[#0c1f13]/85 backdrop-blur-xl border border-emerald-500/25 rounded-3xl p-8 sm:p-10 shadow-[0_20px_50px_rgba(0,0,0,0.6),0_0_30px_rgba(16,185,129,0.08)] space-y-6"
+        >
 
           {/* Header */}
           <div className="text-center space-y-1.5">
@@ -144,12 +150,20 @@ export default function Login() {
           </div>
 
           {/* Error Message */}
-          {errorMessage && (
-            <div className="p-3 rounded-xl bg-red-950/60 border border-red-500/40 text-red-300 text-xs flex items-center gap-2 animate-fadeIn">
-              <AlertCircle className="w-4 h-4 flex-shrink-0 text-red-400" />
-              <span>{errorMessage}</span>
-            </div>
-          )}
+          <AnimatePresence>
+            {errorMessage && (
+              <motion.div
+                initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.2 }}
+                className="p-3 rounded-xl bg-red-950/60 border border-red-500/40 text-red-300 text-xs flex items-center gap-2"
+              >
+                <AlertCircle className="w-4 h-4 flex-shrink-0 text-red-400" />
+                <span>{errorMessage}</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -199,9 +213,20 @@ export default function Login() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-200 p-1"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-emerald-300 p-1 transition-colors cursor-pointer"
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.span
+                      key={showPassword ? 'eye-off' : 'eye-on'}
+                      initial={{ opacity: 0, scale: 0.75 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.75 }}
+                      transition={{ duration: 0.14 }}
+                      className="inline-flex"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </motion.span>
+                  </AnimatePresence>
                 </button>
               </div>
             </div>
@@ -268,7 +293,7 @@ export default function Login() {
             </Link>
           </div>
 
-        </div>
+        </motion.div>
       </main>
 
       {/* Simple Clean Footer */}

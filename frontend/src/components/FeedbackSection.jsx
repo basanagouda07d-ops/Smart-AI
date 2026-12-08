@@ -94,7 +94,7 @@ export default function FeedbackSection() {
   return (
     <section id="reviews-section" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
       {/* Header & Metrics Banner */}
-      <div className="relative rounded-3xl p-8 sm:p-12 overflow-hidden bg-gradient-to-r from-[#05170d] via-[#092918] to-[#04140a] border border-emerald-500/30 shadow-[0_0_50px_rgba(16,185,129,0.12)]">
+      <div className="relative rounded-3xl p-8 sm:p-12 overflow-hidden bg-gradient-to-r from-[#0a311e] via-[#104229] to-[#0a311e] border border-emerald-400/30 shadow-[0_0_50px_rgba(16,185,129,0.16)]">
         <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-500/10 rounded-full blur-[100px] pointer-events-none" />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
@@ -137,7 +137,7 @@ export default function FeedbackSection() {
           </div>
 
           {/* Action Callout */}
-          <div className="lg:col-span-5 flex flex-col items-center justify-center p-6 rounded-2xl bg-[#031309]/90 border border-emerald-500/30 text-center space-y-4">
+          <div className="lg:col-span-5 flex flex-col items-center justify-center p-6 rounded-2xl bg-[#072617]/85 border border-emerald-400/30 text-center space-y-4">
             <div className="w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shadow-[0_0_20px_rgba(34,197,94,0.3)]">
               <MessageSquare className="w-7 h-7 stroke-[2.2]" />
             </div>

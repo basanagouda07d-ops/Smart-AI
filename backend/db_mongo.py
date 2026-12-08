@@ -67,6 +67,7 @@ def init_mongo(uri: Optional[str] = None) -> bool:
         _db.users.create_index("id", unique=True)
         _db.scans.create_index("id", unique=True)
         _db.scans.create_index([("created_at", pymongo.DESCENDING)])
+        _db.password_reset_otps.create_index("email", unique=True)
         
         _is_connected = True
         _connection_error = None
@@ -596,3 +597,44 @@ def mongo_get_user_activity_summary() -> Dict[str, Any]:
     except Exception as e:
         print(f"[MongoDB] Error fetching activity summary: {e}")
         return empty_summary
+
+def mongo_save_password_reset_otp(email: str, record: Dict[str, Any]) -> bool:
+    """Persists or updates an active password reset OTP record in MongoDB."""
+    db = get_db()
+    if db is None:
+        return False
+    try:
+        clean_email = email.strip().lower()
+        doc = {**record, "email": clean_email}
+        db.password_reset_otps.update_one(
+            {"email": clean_email},
+            {"$set": doc},
+            upsert=True
+        )
+        return True
+    except Exception as e:
+        print(f"[MongoDB] Error saving password reset OTP: {e}")
+        return False
+
+def mongo_get_password_reset_otp(email: str) -> Optional[Dict[str, Any]]:
+    """Retrieves an active password reset OTP record from MongoDB."""
+    db = get_db()
+    if db is None:
+        return None
+    try:
+        return db.password_reset_otps.find_one({"email": email.strip().lower()}, {"_id": 0})
+    except Exception as e:
+        print(f"[MongoDB] Error fetching password reset OTP: {e}")
+        return None
+
+def mongo_delete_password_reset_otp(email: str) -> bool:
+    """Deletes a consumed or expired password reset OTP record from MongoDB."""
+    db = get_db()
+    if db is None:
+        return False
+    try:
+        db.password_reset_otps.delete_one({"email": email.strip().lower()})
+        return True
+    except Exception as e:
+        print(f"[MongoDB] Error deleting password reset OTP: {e}")
+        return False

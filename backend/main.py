@@ -61,11 +61,11 @@ app = FastAPI(
     version="4.0.0"
 )
 
-# Enable CORS for configured frontend origins & Vercel preview subdomains
+# Enable CORS for configured frontend origins, Vercel previews, local LAN dev, and Capacitor Android
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
-    allow_origin_regex=r"^https://onion-disease-detector(-[a-z0-9-]+)?\.vercel\.app$",
+    allow_origin_regex=r"^(https://onion-disease-detector(-[a-z0-9-]+)?\.vercel\.app|(capacitor|ionic|https?)://localhost(:\d+)?|http://127\.0\.0\.1(:\d+)?|http://(10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?)$",
     allow_credentials=("*" not in CORS_ORIGINS),
     allow_methods=["*"],
     allow_headers=["*"],
@@ -173,7 +173,8 @@ try:
         mongo_get_stats,
         mongo_save_support_request, mongo_get_all_support_requests,
         mongo_update_support_request_status, mongo_delete_support_request,
-        mongo_save_feedback, mongo_get_all_feedbacks, mongo_delete_feedback
+        mongo_save_feedback, mongo_get_all_feedbacks, mongo_delete_feedback,
+        mongo_save_password_reset_otp, mongo_get_password_reset_otp, mongo_delete_password_reset_otp
     )
     from admin_config import (
         verify_permanent_admin, get_permanent_admin_by_id, get_permanent_admin_by_email,
@@ -268,6 +269,30 @@ class FeedbackCreateSchema(BaseModel):
 #  OTP EMAIL DISPATCHER & IN-MEMORY STORE
 # ==========================================
 OTP_STORE: dict = {}
+
+def _save_otp_record(email_addr: str, record: dict) -> None:
+    """Stores OTP state in MongoDB (survives Render restarts/sleeps) with in-memory fallback."""
+    clean = email_addr.strip().lower()
+    OTP_STORE[clean] = record
+    if is_mongo_connected():
+        mongo_save_password_reset_otp(clean, record)
+
+def _get_otp_record(email_addr: str) -> Optional[dict]:
+    """Retrieves OTP state from MongoDB when available, falling back to in-memory cache."""
+    clean = email_addr.strip().lower()
+    if is_mongo_connected():
+        doc = mongo_get_password_reset_otp(clean)
+        if doc is not None:
+            OTP_STORE[clean] = doc
+            return doc
+    return OTP_STORE.get(clean)
+
+def _delete_otp_record(email_addr: str) -> None:
+    """Removes OTP state from both MongoDB and in-memory cache."""
+    clean = email_addr.strip().lower()
+    OTP_STORE.pop(clean, None)
+    if is_mongo_connected():
+        mongo_delete_password_reset_otp(clean)
 
 def _get_smtp_config() -> Optional[dict]:
     """Reads normalized SMTP settings from environment variables, including SMTP_FROM."""
@@ -412,8 +437,16 @@ def _send_via_https_api(
                         print(f"[Email Service] Dispatched email via HTTPS Webhook to {recipients}")
                         return True, None
                 except ValueError:
-                    print(f"[Email Service] Dispatched email via HTTPS Webhook to {recipients}")
-                    return True, None
+                    body_lower = (resp.text or "").lower()
+                    if "<html" in body_lower or "<!doctype html" in body_lower:
+                        last_error = (
+                            "Email webhook returned an HTML login/error page instead of JSON. "
+                            "If using Google Apps Script, deploy Web App with Execute as: Me and Who has access: Anyone."
+                        )
+                        print(f"[Email Service] {last_error}")
+                    else:
+                        print(f"[Email Service] Dispatched email via HTTPS Webhook to {recipients}")
+                        return True, None
             else:
                 last_error = f"Email webhook returned HTTP {resp.status_code}: {resp.text[:200]}"
                 print(f"[Email Service] {last_error}")
@@ -2143,19 +2176,19 @@ def request_password_reset_otp(data: ForgotPasswordRequestSchema):
     if not user_exists:
         raise HTTPException(status_code=404, detail=f"No registered account found with Gmail: {clean_email}. Please check your spelling or register.")
 
-    # 2. Generate 6-digit OTP
+    # 2. Generate 6-digit OTP & persist across restarts
     otp_code = f"{random.randint(100000, 999999)}"
-    OTP_STORE[clean_email] = {
+    _save_otp_record(clean_email, {
         "otp": otp_code,
         "expires_at": time.time() + 600,  # 10 minutes
         "verified": False,
         "attempts": 0,
         "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    }
+    })
 
     # 3. Dispatch to Gmail
     email_dispatched, smtp_error = send_otp_email_with_status(clean_email, otp_code)
-    print(f"[AgriAI Security] Password reset OTP for {clean_email}: {otp_code} (Dispatched via SMTP: {email_dispatched})")
+    print(f"[AgriAI Security] Password reset OTP for {clean_email} (Dispatched: {email_dispatched})")
 
     if email_dispatched:
         return {
@@ -2165,10 +2198,11 @@ def request_password_reset_otp(data: ForgotPasswordRequestSchema):
             "emailDispatched": True
         }
     else:
-        # Never leak OTP to the browser. Return exact safe SMTP failure reason.
+        _delete_otp_record(clean_email)
+        # Never leak OTP to the browser. Return exact safe SMTP/HTTPS failure reason.
         raise HTTPException(
             status_code=500,
-            detail=f"Failed to dispatch verification email to your Gmail: {smtp_error or 'Ensure valid SMTP credentials (Google App Password) are configured on the backend server.'}"
+            detail=f"Failed to dispatch verification email to your Gmail: {smtp_error or 'Ensure valid email relay credentials are configured on the backend server.'}"
         )
 
 @app.post("/api/auth/forgot-password/verify-otp")
@@ -2176,20 +2210,21 @@ def verify_password_reset_otp(data: ForgotPasswordVerifySchema):
     clean_email = data.email.strip().lower()
     clean_otp = data.otp.strip()
 
-    record = OTP_STORE.get(clean_email)
+    record = _get_otp_record(clean_email)
     if not record:
         raise HTTPException(status_code=400, detail="No active verification code request found. Please request a new code.")
 
     if time.time() > record["expires_at"]:
-        del OTP_STORE[clean_email]
+        _delete_otp_record(clean_email)
         raise HTTPException(status_code=400, detail="The verification code has expired. Please request a new one.")
 
-    record["attempts"] += 1
+    record["attempts"] = record.get("attempts", 0) + 1
     if record["attempts"] > 5:
-        del OTP_STORE[clean_email]
+        _delete_otp_record(clean_email)
         raise HTTPException(status_code=429, detail="Too many invalid attempts. For account security, please request a new verification code.")
 
     if record["otp"] != clean_otp:
+        _save_otp_record(clean_email, record)
         remaining = 5 - record["attempts"]
         raise HTTPException(status_code=400, detail=f"Incorrect verification code. {remaining} attempt(s) remaining.")
 
@@ -2197,6 +2232,7 @@ def verify_password_reset_otp(data: ForgotPasswordVerifySchema):
     reset_token = f"rst_{uuid.uuid4().hex}"
     record["verified"] = True
     record["reset_token"] = reset_token
+    _save_otp_record(clean_email, record)
 
     return {
         "success": True,
@@ -2213,12 +2249,12 @@ def reset_user_password(data: ForgotPasswordResetSchema):
     if len(new_pwd) < 6:
         raise HTTPException(status_code=400, detail="New password must be at least 6 characters long.")
 
-    record = OTP_STORE.get(clean_email)
+    record = _get_otp_record(clean_email)
     if not record or not record.get("verified") or record.get("reset_token") != clean_token:
         raise HTTPException(status_code=403, detail="Invalid or expired reset session. Please request a new verification code.")
 
     if time.time() > record["expires_at"]:
-        del OTP_STORE[clean_email]
+        _delete_otp_record(clean_email)
         raise HTTPException(status_code=400, detail="Reset session has expired. Please request a new verification code.")
 
     new_hash = hash_password(new_pwd)
@@ -2236,7 +2272,7 @@ def reset_user_password(data: ForgotPasswordResetSchema):
             raise HTTPException(status_code=404, detail="User account not found in MongoDB.")
 
     # Clear OTP record
-    del OTP_STORE[clean_email]
+    _delete_otp_record(clean_email)
 
     return {
         "success": True,
