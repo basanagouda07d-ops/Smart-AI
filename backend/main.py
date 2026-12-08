@@ -357,31 +357,39 @@ def _send_via_https_api(
 
     brevo_key = (os.environ.get("BREVO_API_KEY") or "").strip()
     if brevo_key:
-        try:
-            resp = requests.post(
-                "https://api.brevo.com/v3/smtp/email",
-                headers={
-                    "api-key": brevo_key,
-                    "Content-Type": "application/json",
-                    "Accept": "application/json",
-                },
-                json={
-                    "sender": {"name": sender_name, "email": from_email},
-                    "to": [{"email": addr} for addr in recipients],
-                    "subject": subject,
-                    "textContent": plain_text,
-                    "htmlContent": html_body,
-                },
-                timeout=15,
+        if brevo_key.startswith("xsmtpsib-"):
+            last_error = (
+                "BREVO_API_KEY is a Brevo SMTP key ('xsmtpsib-...'), not a v3 REST API key. "
+                "In Brevo -> SMTP & API -> API Keys tab, create an API Key starting with 'xkeysib-'."
             )
-            if 200 <= resp.status_code < 300:
-                print(f"[Email Service] Dispatched email via Brevo HTTPS API to {recipients}")
-                return True, None
-            last_error = f"Brevo API returned HTTP {resp.status_code}: {resp.text[:200]}"
             print(f"[Email Service] {last_error}")
-        except Exception as e:
-            last_error = f"Brevo API request failed ({type(e).__name__}: {e})."
-            print(f"[Email Service] {last_error}")
+        else:
+            try:
+                brevo_sender = (os.environ.get("BREVO_SENDER_EMAIL") or from_email).strip()
+                resp = requests.post(
+                    "https://api.brevo.com/v3/smtp/email",
+                    headers={
+                        "api-key": brevo_key,
+                        "Content-Type": "application/json",
+                        "Accept": "application/json",
+                    },
+                    json={
+                        "sender": {"name": sender_name, "email": brevo_sender},
+                        "to": [{"email": addr} for addr in recipients],
+                        "subject": subject,
+                        "textContent": plain_text,
+                        "htmlContent": html_body,
+                    },
+                    timeout=15,
+                )
+                if 200 <= resp.status_code < 300:
+                    print(f"[Email Service] Dispatched email via Brevo HTTPS API to {recipients}")
+                    return True, None
+                last_error = f"Brevo API returned HTTP {resp.status_code}: {resp.text[:240]}"
+                print(f"[Email Service] {last_error}")
+            except Exception as e:
+                last_error = f"Brevo API request failed ({type(e).__name__}: {e})."
+                print(f"[Email Service] {last_error}")
 
     resend_key = (os.environ.get("RESEND_API_KEY") or "").strip()
     if resend_key:
@@ -497,10 +505,16 @@ def _send_transactional_email(
     if https_result is not None and https_result[0]:
         return https_result
 
+    # On Render (where outbound SMTP 587/465 is blocked), surface the HTTPS API error directly
+    if https_result is not None and os.getenv("RENDER"):
+        return https_result
+
     if not cfg:
         if https_result is not None:
             return https_result
         return False, "Email credentials are not configured on the server (set SMTP_USER/SMTP_PASSWORD or BREVO_API_KEY/EMAIL_WEBHOOK_URL)."
+
+    https_prefix = f"{https_result[1]} | SMTP fallback: " if (https_result is not None and https_result[1]) else ""
 
     try:
         msg = MIMEMultipart("alternative")
@@ -518,7 +532,7 @@ def _send_transactional_email(
     except smtplib.SMTPAuthenticationError as auth_err:
         reason = "Gmail SMTP rejected login (535 Authentication Error). Verify SMTP_USER and 16-char Google App Password in server environment."
         print(f"[Email Service] Gmail SMTP Authentication Error: {auth_err}.")
-        return False, reason
+        return False, f"{https_prefix}{reason}"
     except Exception as e:
         err_no = getattr(e, "errno", None)
         err_text = str(e)
@@ -531,7 +545,7 @@ def _send_transactional_email(
         else:
             reason = f"SMTP connection failed ({type(e).__name__}: {e})."
         print(f"[Email Service] SMTP send failed for {clean_recipients}: {type(e).__name__}: {e}")
-        return False, reason
+        return False, f"{https_prefix}{reason}"
 
 def send_otp_email_with_status(recipient_email: str, otp_code: str) -> Tuple[bool, Optional[str]]:
     """
