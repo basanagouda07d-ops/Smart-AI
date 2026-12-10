@@ -9,6 +9,10 @@ services:
       mountPath: /data
       sizeGB: 5
     envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: COOKIE_SAMESITE
+        value: none
       - key: DATA_DIR
         value: /data
       - key: FRONTEND_URL

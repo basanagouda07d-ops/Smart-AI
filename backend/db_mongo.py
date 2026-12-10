@@ -2,12 +2,19 @@ import os
 import re
 import json
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional, Dict, List, Any
 import pymongo
 from pymongo import MongoClient
 from pymongo.errors import ConnectionFailure, ServerSelectionTimeoutError
 import certifi
+
+from security import (
+    is_production_env,
+    contains_mongo_operator,
+    set_security_event_writer,
+    set_token_revocation_store,
+)
 
 # Load environment variable or default
 DEFAULT_MONGO_URI = os.getenv("MONGODB_URI", os.getenv("MONGO_URI", "mongodb://localhost:27017"))
@@ -54,7 +61,8 @@ def init_mongo(uri: Optional[str] = None) -> bool:
         }
         if "mongodb+srv://" in target_uri or "ssl=true" in target_uri.lower() or "tls=true" in target_uri.lower():
             client_kwargs["tlsCAFile"] = certifi.where()
-            if os.getenv("MONGO_TLS_INSECURE", "false").strip().lower() in ("1", "true", "yes"):
+            if not is_production_env() and os.getenv("MONGO_TLS_INSECURE", "false").strip().lower() in ("1", "true", "yes"):
+                print("[MongoDB] WARNING: MONGO_TLS_INSECURE enabled in non-production environment.")
                 client_kwargs["tlsAllowInvalidCertificates"] = True
 
         _client = MongoClient(target_uri, **client_kwargs)
@@ -68,6 +76,9 @@ def init_mongo(uri: Optional[str] = None) -> bool:
         _db.scans.create_index("id", unique=True)
         _db.scans.create_index([("created_at", pymongo.DESCENDING)])
         _db.password_reset_otps.create_index("email", unique=True)
+        _db.revoked_tokens.create_index("jti", unique=True)
+        _db.revoked_tokens.create_index("expires_at_dt", expireAfterSeconds=0)
+        _db.security_events.create_index([("timestamp", pymongo.DESCENDING)])
         
         _is_connected = True
         _connection_error = None
@@ -147,7 +158,7 @@ def get_db_status() -> Dict[str, Any]:
 # ==========================================
 def mongo_save_user(user_data: Dict[str, Any]) -> bool:
     db = get_db()
-    if db is None:
+    if db is None or contains_mongo_operator(user_data):
         return False
     try:
         user_doc = user_data.copy()
@@ -236,7 +247,7 @@ def mongo_get_all_users() -> Optional[List[Dict[str, Any]]]:
 # ==========================================
 def mongo_save_scan(scan_data: Dict[str, Any]) -> bool:
     db = get_db()
-    if db is None:
+    if db is None or contains_mongo_operator(scan_data):
         return False
     try:
         scan_doc = scan_data.copy()
@@ -638,3 +649,60 @@ def mongo_delete_password_reset_otp(email: str) -> bool:
     except Exception as e:
         print(f"[MongoDB] Error deleting password reset OTP: {e}")
         return False
+
+
+# ==========================================
+#  JWT REVOCATION & SECURITY EVENTS STORE
+# ==========================================
+def mongo_revoke_token(jti: str, expires_at_ts: float) -> bool:
+    db = get_db()
+    if db is None or not jti:
+        return False
+    try:
+        exp_dt = datetime.fromtimestamp(float(expires_at_ts), tz=timezone.utc)
+        db.revoked_tokens.update_one(
+            {"jti": str(jti)},
+            {"$set": {"jti": str(jti), "expires_at": float(expires_at_ts), "expires_at_dt": exp_dt}},
+            upsert=True,
+        )
+        return True
+    except Exception:
+        return False
+
+
+def mongo_is_token_revoked(jti: str) -> bool:
+    db = get_db()
+    if db is None or not jti:
+        return False
+    try:
+        doc = db.revoked_tokens.find_one({"jti": str(jti)}, {"_id": 0, "jti": 1})
+        return doc is not None
+    except Exception:
+        return False
+
+
+def mongo_save_security_event(record: Dict[str, Any]) -> bool:
+    db = get_db()
+    if db is None or contains_mongo_operator(record):
+        return False
+    try:
+        db.security_events.insert_one(record.copy())
+        return True
+    except Exception:
+        return False
+
+
+def mongo_get_security_events(limit: int = 100) -> List[Dict[str, Any]]:
+    db = get_db()
+    if db is None:
+        return []
+    try:
+        safe_limit = max(1, min(500, int(limit)))
+        return list(db.security_events.find({}, {"_id": 0}).sort("timestamp", pymongo.DESCENDING).limit(safe_limit))
+    except Exception:
+        return []
+
+
+# Wire revocation & security event persistence into security core
+set_token_revocation_store(mongo_revoke_token, mongo_is_token_revoked)
+set_security_event_writer(mongo_save_security_event)

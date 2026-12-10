@@ -15,7 +15,7 @@ import {
 import { submitFeedback, getFeedbacks } from '../services/api';
 import { extractApiError } from '../context/AuthContext';
 
-export default function FeedbackSection() {
+export default function FeedbackSection({ lightTheme = false }) {
   const [feedbacks, setFeedbacks] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
   const [avgRating, setAvgRating] = useState(0);
@@ -94,18 +94,26 @@ export default function FeedbackSection() {
   return (
     <section id="reviews-section" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
       {/* Header & Metrics Banner */}
-      <div className="relative rounded-3xl p-8 sm:p-12 overflow-hidden bg-gradient-to-r from-[#0a311e] via-[#104229] to-[#0a311e] border border-emerald-400/30 shadow-[0_0_50px_rgba(16,185,129,0.16)]">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-500/10 rounded-full blur-[100px] pointer-events-none" />
+      <div className={`relative rounded-3xl p-8 sm:p-12 overflow-hidden border ${
+        lightTheme
+          ? 'bg-gradient-to-br from-white/95 via-[#f4fbf6]/95 to-[#e5f4ea]/95 border-emerald-200/80 shadow-[0_20px_50px_rgba(16,185,129,0.09)]'
+          : 'bg-gradient-to-r from-[#0a311e] via-[#104229] to-[#0a311e] border-emerald-400/30 shadow-[0_0_50px_rgba(16,185,129,0.16)]'
+      }`}>
+        <div className={`absolute top-0 right-0 w-96 h-96 rounded-full blur-[100px] pointer-events-none ${lightTheme ? 'bg-emerald-200/35' : 'bg-emerald-500/10'}`} />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
           <div className="lg:col-span-7 space-y-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold uppercase tracking-wider border border-emerald-500/30">
-              <Sparkles className="w-3.5 h-3.5" /> Grower Community & Field Reviews
+            <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border ${
+              lightTheme
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+            }`}>
+              <Sparkles className={`w-3.5 h-3.5 ${lightTheme ? 'text-emerald-600' : ''}`} /> Grower Community & Field Reviews
             </div>
-            <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
+            <h2 className={`text-3xl sm:text-4xl font-black tracking-tight ${lightTheme ? 'text-slate-900' : 'text-white'}`}>
               Trusted by Farmers, Agronomists & Researchers
             </h2>
-            <p className="text-gray-300 text-sm sm:text-base leading-relaxed">
+            <p className={`text-sm sm:text-base leading-relaxed ${lightTheme ? 'text-slate-600' : 'text-gray-300'}`}>
               Real feedback from onion growers across India who rely on AgriAI to safeguard allium harvests, prevent foliar blight epidemics, and reduce fungicide costs.
             </p>
 
@@ -113,45 +121,57 @@ export default function FeedbackSection() {
             {totalCount > 0 ? (
               <div className="flex items-center gap-6 pt-2 flex-wrap">
                 <div className="flex items-center gap-3">
-                  <div className="text-4xl font-black text-white tracking-tight">{Number(avgRating || 0).toFixed(1)}</div>
+                  <div className={`text-4xl font-black tracking-tight ${lightTheme ? 'text-slate-900' : 'text-white'}`}>{Number(avgRating || 0).toFixed(1)}</div>
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-1 text-amber-400">
                       {[1, 2, 3, 4, 5].map((star) => (
                         <Star
                           key={star}
-                          className={`w-4 h-4 ${star <= Math.round(avgRating) ? 'fill-amber-400 text-amber-400' : 'text-gray-600'}`}
+                          className={`w-4 h-4 ${star <= Math.round(avgRating) ? 'fill-amber-400 text-amber-400' : lightTheme ? 'text-slate-300' : 'text-gray-600'}`}
                         />
                       ))}
                     </div>
-                    <div className="text-xs text-gray-400 font-medium">
-                      Based on <span className="text-emerald-400 font-bold">{totalCount}</span> verified {totalCount === 1 ? 'review' : 'reviews'}
+                    <div className={`text-xs font-medium ${lightTheme ? 'text-slate-500' : 'text-gray-400'}`}>
+                      Based on <span className={`font-bold ${lightTheme ? 'text-emerald-700' : 'text-emerald-400'}`}>{totalCount}</span> verified {totalCount === 1 ? 'review' : 'reviews'}
                     </div>
                   </div>
                 </div>
               </div>
             ) : (
-              <p className="text-xs text-gray-400 pt-1">
+              <p className={`text-xs pt-1 ${lightTheme ? 'text-slate-500' : 'text-gray-400'}`}>
                 No reviews submitted yet — be the first grower to share your field experience.
               </p>
             )}
           </div>
 
           {/* Action Callout */}
-          <div className="lg:col-span-5 flex flex-col items-center justify-center p-6 rounded-2xl bg-[#072617]/85 border border-emerald-400/30 text-center space-y-4">
-            <div className="w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shadow-[0_0_20px_rgba(34,197,94,0.3)]">
+          <div className={`lg:col-span-5 flex flex-col items-center justify-center p-6 rounded-2xl border text-center space-y-4 ${
+            lightTheme
+              ? 'bg-white/95 border-emerald-200/80 shadow-sm'
+              : 'bg-[#072617]/85 border-emerald-400/30'
+          }`}>
+            <div className={`w-14 h-14 rounded-2xl border flex items-center justify-center ${
+              lightTheme
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                : 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400 shadow-[0_0_20px_rgba(34,197,94,0.3)]'
+            }`}>
               <MessageSquare className="w-7 h-7 stroke-[2.2]" />
             </div>
             <div>
-              <h3 className="text-lg font-bold text-white">Have you used AgriAI?</h3>
-              <p className="text-xs text-gray-400 mt-1 max-w-xs">
+              <h3 className={`text-lg font-bold ${lightTheme ? 'text-slate-900' : 'text-white'}`}>Have you used AgriAI?</h3>
+              <p className={`text-xs mt-1 max-w-xs ${lightTheme ? 'text-slate-600' : 'text-gray-400'}`}>
                 Share your field diagnostic experience. Your reviews help our deep learning neural network improve for all growers.
               </p>
             </div>
             <button
               onClick={() => setShowFormModal(true)}
-              className="w-full glow-btn py-3 rounded-xl font-bold text-sm text-black flex items-center justify-center gap-2 cursor-pointer shadow-[0_0_20px_rgba(34,197,94,0.3)]"
+              className={`w-full py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 cursor-pointer ${
+                lightTheme
+                  ? 'light-glow-btn text-white'
+                  : 'glow-btn text-black shadow-[0_0_20px_rgba(34,197,94,0.3)]'
+              }`}
             >
-              <Star className="w-4 h-4 fill-black stroke-black" />
+              <Star className={`w-4 h-4 ${lightTheme ? 'fill-white stroke-white' : 'fill-black stroke-black'}`} />
               <span>Write a Review</span>
             </button>
           </div>
@@ -163,18 +183,24 @@ export default function FeedbackSection() {
         <div className="space-y-6">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-xl font-extrabold text-white tracking-tight flex items-center gap-2">
+              <h3 className={`text-xl font-extrabold tracking-tight flex items-center gap-2 ${lightTheme ? 'text-slate-900' : 'text-white'}`}>
                 <span>Recent Grower Testimonials</span>
-                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono">
+                <span className={`text-xs font-bold px-2 py-0.5 rounded-full border font-mono ${
+                  lightTheme
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                }`}>
                   {feedbacks.length} {feedbacks.length === 1 ? 'Review' : 'Reviews'}
                 </span>
               </h3>
-              <p className="text-xs text-gray-400 mt-0.5">Real field insights from verified allium cultivators</p>
+              <p className={`text-xs mt-0.5 ${lightTheme ? 'text-slate-500' : 'text-gray-400'}`}>Real field insights from verified allium cultivators</p>
             </div>
 
             <button
               onClick={fetchFeedbacks}
-              className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white transition-colors cursor-pointer"
+              className={`p-2 rounded-xl transition-colors cursor-pointer ${
+                lightTheme ? 'bg-white border border-emerald-200 text-slate-600 hover:text-emerald-700' : 'bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white'
+              }`}
               title="Refresh Reviews"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -185,7 +211,11 @@ export default function FeedbackSection() {
             {feedbacks.map((fb) => (
               <div
                 key={fb.id}
-                className="glass-panel glass-card-hover rounded-3xl p-6 border border-emerald-500/20 flex flex-col justify-between space-y-4"
+                className={`rounded-3xl p-6 flex flex-col justify-between space-y-4 ${
+                  lightTheme
+                    ? 'light-glass-card light-glass-card-hover'
+                    : 'glass-panel glass-card-hover border border-emerald-500/20'
+                }`}
               >
                 <div className="space-y-3">
                   {/* Rating Stars & Source */}
@@ -194,30 +224,34 @@ export default function FeedbackSection() {
                       {[1, 2, 3, 4, 5].map((star) => (
                         <Star
                           key={star}
-                          className={`w-3.5 h-3.5 ${star <= fb.rating ? 'fill-amber-400 text-amber-400' : 'text-gray-700'}`}
+                          className={`w-3.5 h-3.5 ${star <= fb.rating ? 'fill-amber-400 text-amber-400' : lightTheme ? 'text-slate-300' : 'text-gray-700'}`}
                         />
                       ))}
                     </div>
-                    <span className="text-[10px] font-mono text-emerald-400/80 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
+                    <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
+                      lightTheme
+                        ? 'text-emerald-800 bg-emerald-50 border-emerald-200'
+                        : 'text-emerald-400/80 bg-emerald-500/10 border-emerald-500/20'
+                    }`}>
                       {fb.source === 'detection_result' ? 'Scan Verified' : 'Farmer Review'}
                     </span>
                   </div>
 
                   {/* Comment */}
-                  <p className="text-xs sm:text-sm text-gray-200 leading-relaxed italic">
+                  <p className={`text-xs sm:text-sm leading-relaxed italic ${lightTheme ? 'text-slate-700' : 'text-gray-200'}`}>
                     "{fb.comment}"
                   </p>
                 </div>
 
                 {/* Reviewer Details */}
-                <div className="pt-3 border-t border-emerald-500/15 flex items-center gap-3">
+                <div className={`pt-3 border-t flex items-center gap-3 ${lightTheme ? 'border-emerald-100' : 'border-emerald-500/15'}`}>
                   <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-green-700 text-white font-bold text-xs flex items-center justify-center flex-shrink-0 shadow-xs">
                     {(fb.userName || 'G').charAt(0).toUpperCase()}
                   </div>
                   <div className="overflow-hidden">
-                    <h4 className="text-xs font-bold text-white truncate">{fb.userName}</h4>
-                    <p className="text-[11px] text-gray-400 truncate flex items-center gap-1">
-                      <MapPin className="w-3 h-3 text-emerald-500 flex-shrink-0" />
+                    <h4 className={`text-xs font-bold truncate ${lightTheme ? 'text-slate-900' : 'text-white'}`}>{fb.userName}</h4>
+                    <p className={`text-[11px] truncate flex items-center gap-1 ${lightTheme ? 'text-slate-500' : 'text-gray-400'}`}>
+                      <MapPin className="w-3 h-3 text-emerald-600 flex-shrink-0" />
                       <span>{fb.roleOrFarm || 'Verified Grower'}</span>
                     </p>
                   </div>
@@ -230,26 +264,34 @@ export default function FeedbackSection() {
 
       {/* Interactive Review Modal */}
       {showFormModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="glass-panel bg-[#06180e]/95 border border-emerald-500/40 rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-fadeIn">
+          <div className={`rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl relative border ${
+            lightTheme
+              ? 'bg-white border-emerald-200 text-slate-900'
+              : 'glass-panel bg-[#06180e]/95 border-emerald-500/40'
+          }`}>
             <button
               onClick={() => {
                 setShowFormModal(false);
                 setSubmitted(false);
                 setErrorMsg('');
               }}
-              className="absolute top-5 right-5 text-gray-400 hover:text-white p-1 rounded-xl bg-white/5 transition-colors cursor-pointer"
+              className={`absolute top-5 right-5 p-1.5 rounded-xl transition-colors cursor-pointer ${
+                lightTheme ? 'text-slate-500 hover:text-slate-900 bg-slate-100' : 'text-gray-400 hover:text-white bg-white/5'
+              }`}
             >
               ✕
             </button>
 
             {submitted ? (
               <div className="text-center py-8 space-y-4">
-                <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-400 flex items-center justify-center mx-auto">
+                <div className={`w-16 h-16 rounded-full border flex items-center justify-center mx-auto ${
+                  lightTheme ? 'bg-emerald-50 border-emerald-300 text-emerald-600' : 'bg-emerald-500/20 border-emerald-400 text-emerald-400'
+                }`}>
                   <CheckCircle2 className="w-8 h-8" />
                 </div>
-                <h3 className="text-2xl font-black text-white">Review Published!</h3>
-                <p className="text-xs text-gray-300 max-w-sm mx-auto leading-relaxed">
+                <h3 className={`text-2xl font-black ${lightTheme ? 'text-slate-900' : 'text-white'}`}>Review Published!</h3>
+                <p className={`text-xs max-w-sm mx-auto leading-relaxed ${lightTheme ? 'text-slate-600' : 'text-gray-300'}`}>
                   Thank you for reviewing AgriAI. Your feedback has been recorded and is now visible on the platform.
                 </p>
                 <button
@@ -257,28 +299,32 @@ export default function FeedbackSection() {
                     setShowFormModal(false);
                     setSubmitted(false);
                   }}
-                  className="px-6 py-2.5 rounded-xl glow-btn font-bold text-xs text-black cursor-pointer"
+                  className={`px-6 py-2.5 rounded-xl font-bold text-xs cursor-pointer ${
+                    lightTheme ? 'light-glow-btn text-white' : 'glow-btn text-black'
+                  }`}
                 >
                   Close & View Reviews
                 </button>
               </div>
             ) : (
               <>
-                <div className="border-b border-emerald-500/20 pb-4">
-                  <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
-                    <Star className="w-3.5 h-3.5 fill-emerald-400 text-emerald-400" /> Share Your Experience
+                <div className={`border-b pb-4 ${lightTheme ? 'border-emerald-100' : 'border-emerald-500/20'}`}>
+                  <span className={`text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 ${lightTheme ? 'text-emerald-700' : 'text-emerald-400'}`}>
+                    <Star className={`w-3.5 h-3.5 ${lightTheme ? 'fill-emerald-600 text-emerald-600' : 'fill-emerald-400 text-emerald-400'}`} /> Share Your Experience
                   </span>
-                  <h3 className="text-xl font-bold text-white tracking-tight mt-1">
+                  <h3 className={`text-xl font-bold tracking-tight mt-1 ${lightTheme ? 'text-slate-900' : 'text-white'}`}>
                     Review AgriAI Onion Diagnostics
                   </h3>
-                  <p className="text-xs text-gray-400 mt-1">
+                  <p className={`text-xs mt-1 ${lightTheme ? 'text-slate-500' : 'text-gray-400'}`}>
                     How was your disease detection experience? Rate our accuracy and advice.
                   </p>
                 </div>
 
                 {errorMsg && (
-                  <div className="p-3 rounded-xl bg-red-950/60 border border-red-500/40 text-red-200 flex items-center gap-2 text-xs">
-                    <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+                  <div className={`p-3 rounded-xl border flex items-center gap-2 text-xs ${
+                    lightTheme ? 'bg-red-50 border-red-200 text-red-700' : 'bg-red-950/60 border-red-500/40 text-red-200'
+                  }`}>
+                    <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
                     <span>{errorMsg}</span>
                   </div>
                 )}
@@ -286,7 +332,7 @@ export default function FeedbackSection() {
                 <form onSubmit={handleSubmit} className="space-y-4 text-xs">
                   {/* Star Rating Selector */}
                   <div className="space-y-1.5">
-                    <label className="text-gray-300 font-semibold block">Your Overall Rating *</label>
+                    <label className={`font-semibold block ${lightTheme ? 'text-slate-700' : 'text-gray-300'}`}>Your Overall Rating *</label>
                     <div className="flex items-center gap-2">
                       {[1, 2, 3, 4, 5].map((star) => (
                         <button
@@ -300,12 +346,12 @@ export default function FeedbackSection() {
                           <Star
                             className={`w-7 h-7 ${(hoverRating || rating) >= star
                               ? 'fill-amber-400 text-amber-400'
-                              : 'text-gray-600'
+                              : lightTheme ? 'text-slate-300' : 'text-gray-600'
                               }`}
                           />
                         </button>
                       ))}
-                      <span className="text-xs font-bold text-amber-300 ml-2">
+                      <span className={`text-xs font-bold ml-2 ${lightTheme ? 'text-amber-600' : 'text-amber-300'}`}>
                         {rating === 5 ? '5.0 - Excellent' : rating === 4 ? '4.0 - Very Good' : rating === 3 ? '3.0 - Good' : rating === 2 ? '2.0 - Fair' : '1.0 - Poor'}
                       </span>
                     </div>
@@ -313,56 +359,76 @@ export default function FeedbackSection() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                      <label className="text-gray-300 font-semibold">Your Name *</label>
+                      <label className={`font-semibold ${lightTheme ? 'text-slate-700' : 'text-gray-300'}`}>Your Name *</label>
                       <input
                         type="text"
                         required
                         placeholder="Enter your name"
                         value={userName}
                         onChange={(e) => setUserName(e.target.value)}
-                        className="w-full px-4 py-2.5 rounded-xl bg-[#031309] border border-emerald-500/30 text-white placeholder-gray-500 focus:outline-none focus:border-emerald-400"
+                        className={`w-full px-4 py-2.5 rounded-xl border focus:outline-none ${
+                          lightTheme
+                            ? 'bg-emerald-50/40 border-emerald-200 text-slate-900 placeholder-slate-400 focus:border-emerald-500'
+                            : 'bg-[#031309] border-emerald-500/30 text-white placeholder-gray-500 focus:border-emerald-400'
+                        }`}
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-gray-300 font-semibold">Email Address (Optional)</label>
+                      <label className={`font-semibold ${lightTheme ? 'text-slate-700' : 'text-gray-300'}`}>Email Address (Optional)</label>
                       <input
                         type="email"
                         placeholder="farmer@domain.com"
                         value={userEmail}
                         onChange={(e) => setUserEmail(e.target.value)}
-                        className="w-full px-4 py-2.5 rounded-xl bg-[#031309] border border-emerald-500/30 text-white placeholder-gray-500 focus:outline-none focus:border-emerald-400"
+                        className={`w-full px-4 py-2.5 rounded-xl border focus:outline-none ${
+                          lightTheme
+                            ? 'bg-emerald-50/40 border-emerald-200 text-slate-900 placeholder-slate-400 focus:border-emerald-500'
+                            : 'bg-[#031309] border-emerald-500/30 text-white placeholder-gray-500 focus:border-emerald-400'
+                        }`}
                       />
                     </div>
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-gray-300 font-semibold">Role or Farm Location</label>
+                    <label className={`font-semibold ${lightTheme ? 'text-slate-700' : 'text-gray-300'}`}>Role or Farm Location</label>
                     <input
                       type="text"
                       placeholder="e.g. Onion Farmer • 15 Acres (Bagalkote)"
                       value={roleOrFarm}
                       onChange={(e) => setRoleOrFarm(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl bg-[#031309] border border-emerald-500/30 text-white placeholder-gray-500 focus:outline-none focus:border-emerald-400"
+                      className={`w-full px-4 py-2.5 rounded-xl border focus:outline-none ${
+                        lightTheme
+                          ? 'bg-emerald-50/40 border-emerald-200 text-slate-900 placeholder-slate-400 focus:border-emerald-500'
+                          : 'bg-[#031309] border-emerald-500/30 text-white placeholder-gray-500 focus:border-emerald-400'
+                      }`}
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-gray-300 font-semibold">Your Review & Comments *</label>
+                    <label className={`font-semibold ${lightTheme ? 'text-slate-700' : 'text-gray-300'}`}>Your Review & Comments *</label>
                     <textarea
                       rows="3"
                       required
                       placeholder="Tell us about your diagnostic results, ease of use, or treatment protocols..."
                       value={comment}
                       onChange={(e) => setComment(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl bg-[#031309] border border-emerald-500/30 text-white placeholder-gray-500 focus:outline-none focus:border-emerald-400"
+                      className={`w-full px-4 py-2.5 rounded-xl border focus:outline-none ${
+                        lightTheme
+                          ? 'bg-emerald-50/40 border-emerald-200 text-slate-900 placeholder-slate-400 focus:border-emerald-500'
+                          : 'bg-[#031309] border-emerald-500/30 text-white placeholder-gray-500 focus:border-emerald-400'
+                      }`}
                     ></textarea>
                   </div>
 
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="w-full glow-btn py-3 rounded-xl font-bold text-sm text-black flex items-center justify-center gap-2 cursor-pointer shadow-[0_0_20px_rgba(34,197,94,0.3)]"
+                    className={`w-full py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 cursor-pointer ${
+                      lightTheme
+                        ? 'light-glow-btn text-white'
+                        : 'glow-btn text-black shadow-[0_0_20px_rgba(34,197,94,0.3)]'
+                    }`}
                   >
                     {submitting ? (
                       <span>Publishing Review...</span>

@@ -32,26 +32,110 @@ export function resolveBackendAssetUrl(assetPath, fallback = '/images/hero-onion
   return assetPath;
 }
 
+let _inMemoryAccessToken = null;
+const SESSION_TOKEN_KEY = 'agriai_access_token';
+
+/**
+ * Stores the short-lived JWT access token in memory + tab-scoped sessionStorage
+ * (avoiding persistent localStorage exposure and clearing any legacy keys).
+ */
+export function setAuthAccessToken(token) {
+  _inMemoryAccessToken = token || null;
+  try {
+    localStorage.removeItem('agriai_jwt_token');
+    localStorage.removeItem('agriai_active_session');
+    if (token) {
+      sessionStorage.setItem(SESSION_TOKEN_KEY, token);
+    } else {
+      sessionStorage.removeItem(SESSION_TOKEN_KEY);
+    }
+  } catch (e) {
+    // Fallback strictly to in-memory token if storage is blocked
+  }
+}
+
+export function getAuthAccessToken() {
+  if (_inMemoryAccessToken) return _inMemoryAccessToken;
+  try {
+    const t = sessionStorage.getItem(SESSION_TOKEN_KEY);
+    if (t) {
+      _inMemoryAccessToken = t;
+      return t;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+export function clearAuthTokens() {
+  _inMemoryAccessToken = null;
+  try {
+    sessionStorage.removeItem(SESSION_TOKEN_KEY);
+    localStorage.removeItem('agriai_jwt_token');
+    localStorage.removeItem('agriai_active_session');
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   timeout: 75000,
+  withCredentials: true,
   headers: {
     'Accept': 'application/json',
   }
 });
 
-// Automatic JWT Bearer token injection
+// Automatic JWT Bearer token injection from memory / sessionStorage
 apiClient.interceptors.request.use((config) => {
-  try {
-    const token = localStorage.getItem('agriai_jwt_token');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-  } catch (e) {
-    console.error('Error reading JWT from localStorage:', e);
+  const token = getAuthAccessToken();
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
 });
+
+let _refreshPromise = null;
+
+// Transparent 401 access-token refresh using HttpOnly refresh cookie
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const originalRequest = error?.config;
+    const status = error?.response?.status;
+    const reqUrl = originalRequest?.url || '';
+    const isAuthRoute = reqUrl.includes('/api/auth/');
+
+    if (status === 401 && originalRequest && !originalRequest._retry && !isAuthRoute) {
+      originalRequest._retry = true;
+      try {
+        if (!_refreshPromise) {
+          _refreshPromise = apiClient
+            .post('/api/auth/refresh')
+            .then((res) => {
+              if (res?.data?.token) {
+                setAuthAccessToken(res.data.token);
+              }
+              return res?.data;
+            })
+            .finally(() => {
+              _refreshPromise = null;
+            });
+        }
+        const refreshed = await _refreshPromise;
+        if (refreshed?.token) {
+          originalRequest.headers.Authorization = `Bearer ${refreshed.token}`;
+          return apiClient(originalRequest);
+        }
+      } catch {
+        clearAuthTokens();
+      }
+    }
+    return Promise.reject(error);
+  }
+);
 
 /**
  * Retries transient network/cold-start errors (502/503/504, timeout, or CORS-blocked proxy wake-up)
@@ -110,6 +194,24 @@ export async function authGoogle(googlePayload) {
 export async function authGetMe() {
   const response = await apiClient.get('/api/auth/me');
   return response.data;
+}
+
+export async function authRefreshSession() {
+  const response = await apiClient.post('/api/auth/refresh');
+  if (response?.data?.token) {
+    setAuthAccessToken(response.data.token);
+  }
+  return response.data;
+}
+
+export async function authLogout() {
+  try {
+    await apiClient.post('/api/auth/logout');
+  } catch {
+    // Always clear client tokens even if server logout call fails
+  } finally {
+    clearAuthTokens();
+  }
 }
 
 export async function authRequestPasswordResetOtp(email) {

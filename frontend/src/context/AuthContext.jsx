@@ -1,6 +1,18 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { isValidGmail } from '../utils/validators';
-import { authLogin, authAdminLogin, authRegister, authGoogle, authGetMe, API_BASE_URL } from '../services/api';
+import { isValidGmail, validatePasswordStrength } from '../utils/validators';
+import {
+  authLogin,
+  authAdminLogin,
+  authRegister,
+  authGoogle,
+  authGetMe,
+  authRefreshSession,
+  authLogout,
+  setAuthAccessToken,
+  getAuthAccessToken,
+  clearAuthTokens,
+  API_BASE_URL
+} from '../services/api';
 
 const AuthContext = createContext(null);
 
@@ -33,54 +45,51 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Warm up backend API (helps wake Render free/sleeping instances before login) and verify JWT on mount
+  // Verify active JWT or HttpOnly refresh cookie strictly with backend (no offline localStorage trust)
   useEffect(() => {
     if (API_BASE_URL) {
       fetch(`${API_BASE_URL}/health`, { mode: 'cors' }).catch(() => {});
     }
-    async function verifyStoredSession() {
-      const token = localStorage.getItem('agriai_jwt_token');
-      const cachedSession = localStorage.getItem('agriai_active_session');
+    // Remove any legacy insecure localStorage keys immediately
+    try {
+      localStorage.removeItem('agriai_jwt_token');
+      localStorage.removeItem('agriai_active_session');
+    } catch {
+      // ignore
+    }
 
+    async function verifyStoredSession() {
+      const token = getAuthAccessToken();
       if (token) {
         try {
           const verifiedUser = await authGetMe();
           if (verifiedUser && verifiedUser.email) {
-            const fullUser = {
-              ...verifiedUser,
-              token
-            };
-            setUser(fullUser);
-            localStorage.setItem('agriai_active_session', JSON.stringify(fullUser));
+            setUser(verifiedUser);
             setLoading(false);
             return;
           }
         } catch (err) {
           const status = err.response?.status;
-          console.warn('JWT session check notice:', err.message);
-          // Only invalidate stored credentials on explicit auth rejection (401/403/404)
           if (status === 401 || status === 403 || status === 404) {
-            localStorage.removeItem('agriai_jwt_token');
-            localStorage.removeItem('agriai_active_session');
+            clearAuthTokens();
           }
         }
       }
 
-      // Fallback to valid cached session if backend is temporarily offline/restarting
-      if (cachedSession) {
-        try {
-          const parsed = JSON.parse(cachedSession);
-          const isRoleAdmin = (parsed?.role || '').toLowerCase().includes('admin');
-          if (parsed && parsed.email && (isRoleAdmin || isValidGmail(parsed.email))) {
-            setUser(parsed);
-          } else {
-            localStorage.removeItem('agriai_active_session');
-          }
-        } catch (e) {
-          localStorage.removeItem('agriai_active_session');
+      // Attempt HttpOnly cookie refresh if tab token is absent or expired
+      try {
+        const refreshed = await authRefreshSession();
+        if (refreshed && refreshed.token && refreshed.user) {
+          setAuthAccessToken(refreshed.token);
+          setUser(refreshed.user);
+          setLoading(false);
+          return;
         }
+      } catch {
+        clearAuthTokens();
       }
 
+      setUser(null);
       setLoading(false);
     }
 
@@ -108,8 +117,7 @@ export function AuthProvider({ children }) {
     try {
       const response = await authLogin(cleanEmail, password);
       if (response && response.token && response.user) {
-        localStorage.setItem('agriai_jwt_token', response.token);
-        localStorage.setItem('agriai_active_session', JSON.stringify(response.user));
+        setAuthAccessToken(response.token);
         setUser(response.user);
         return { success: true, user: response.user };
       }
@@ -134,8 +142,9 @@ export function AuthProvider({ children }) {
       return { success: false, error: 'Please enter your real full name.' };
     }
 
-    if (!userData.password || userData.password.length < 6) {
-      return { success: false, error: 'Password must be at least 6 characters long.' };
+    const pwdCheck = validatePasswordStrength(userData.password, cleanEmail);
+    if (!pwdCheck.valid) {
+      return { success: false, error: pwdCheck.error };
     }
 
     // Call Backend JWT Registration Endpoint
@@ -150,8 +159,7 @@ export function AuthProvider({ children }) {
       });
 
       if (response && response.token && response.user) {
-        localStorage.setItem('agriai_jwt_token', response.token);
-        localStorage.setItem('agriai_active_session', JSON.stringify(response.user));
+        setAuthAccessToken(response.token);
         setUser(response.user);
         return { success: true, user: response.user };
       }
@@ -179,12 +187,12 @@ export function AuthProvider({ children }) {
         email,
         fullName: name,
         authProvider: 'google',
-        farmName: googleUserPayload?.farmName || `${name.split(' ')[0]}'s Farm`
+        farmName: googleUserPayload?.farmName || `${name.split(' ')[0]}'s Farm`,
+        credential: googleUserPayload?.credential
       });
 
       if (response && response.token && response.user) {
-        localStorage.setItem('agriai_jwt_token', response.token);
-        localStorage.setItem('agriai_active_session', JSON.stringify(response.user));
+        setAuthAccessToken(response.token);
         setUser(response.user);
         return { success: true, user: response.user };
       }
@@ -196,8 +204,7 @@ export function AuthProvider({ children }) {
   };
 
   const logout = () => {
-    localStorage.removeItem('agriai_jwt_token');
-    localStorage.removeItem('agriai_active_session');
+    authLogout();
     setUser(null);
   };
 
@@ -210,8 +217,7 @@ export function AuthProvider({ children }) {
     try {
       const response = await authAdminLogin(cleanEmail, password);
       if (response && response.token && response.user) {
-        localStorage.setItem('agriai_jwt_token', response.token);
-        localStorage.setItem('agriai_active_session', JSON.stringify(response.user));
+        setAuthAccessToken(response.token);
         setUser(response.user);
         return { success: true, user: response.user };
       }

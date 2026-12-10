@@ -102,22 +102,22 @@ export default function TreatmentCard({ disease }) {
   };
 
   return (
-    <div className="glass-panel rounded-3xl p-6 sm:p-8 space-y-6 border border-emerald-500/25">
+    <div className="light-glass-card rounded-3xl p-6 sm:p-8 space-y-6">
       
       {/* 1. Regional Language Toggle Bar for Grassroots Onion Belts */}
-      <div className="p-4 rounded-2xl bg-gradient-to-r from-[#04160a] via-[#072412] to-[#04160a] border border-emerald-500/30 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-[0_0_20px_rgba(16,185,129,0.08)]">
+      <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-50/90 via-white to-emerald-50/90 border border-emerald-200 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-sm">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400 shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-emerald-100 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0">
             <Languages className="w-4 h-4" />
           </div>
           <div>
-            <div className="text-xs font-bold text-white flex items-center gap-2 flex-wrap">
+            <div className="text-xs font-bold text-slate-900 flex items-center gap-2 flex-wrap">
               <span>{t('regionalBeltNotice')}</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono border border-emerald-500/30">
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-mono border border-emerald-200">
                 {currentLanguageInfo.belt}
               </span>
             </div>
-            <div className="text-[11px] text-gray-400">
+            <div className="text-[11px] text-slate-600">
               Grassroots localization for major onion-growing belts (Maharashtra, Karnataka, Gujarat, MP)
             </div>
           </div>
@@ -134,8 +134,8 @@ export default function TreatmentCard({ disease }) {
                 onClick={() => setLanguage(lang.code)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                   isSelected
-                    ? 'bg-emerald-400 text-black shadow-[0_0_15px_rgba(52,211,153,0.5)] scale-[1.03]'
-                    : 'bg-black/50 text-gray-300 hover:text-white hover:bg-emerald-950/80 border border-emerald-500/20'
+                    ? 'bg-emerald-600 text-white shadow-sm scale-[1.03]'
+                    : 'bg-white text-slate-700 hover:text-emerald-800 hover:bg-emerald-50 border border-emerald-200'
                 }`}
                 title={lang.belt}
               >
@@ -149,15 +149,15 @@ export default function TreatmentCard({ disease }) {
       </div>
 
       {/* 2. Header with Localized Title, Pathogen, and Action Buttons */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-emerald-500/15 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-emerald-100 pb-5">
         <div>
-          <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+          <span className="text-xs font-bold text-emerald-700 uppercase tracking-wider flex items-center gap-1.5">
             <Sprout className="w-4 h-4" /> {t('managementPlan')}
           </span>
-          <h3 className="text-2xl font-bold text-white tracking-tight mt-1">
-            {t('treatmentTitle')} &bull; <span className="text-emerald-400 font-extrabold">{locDisease.name}</span>
+          <h3 className="text-2xl font-bold text-slate-900 tracking-tight mt-1">
+            {t('treatmentTitle')} &bull; <span className="text-emerald-700 font-extrabold">{locDisease.name}</span>
           </h3>
-          <p className="text-xs font-mono italic text-emerald-400/80 mt-0.5">
+          <p className="text-xs font-mono italic text-emerald-700 mt-0.5">
             {locDisease.scientificName || disease.scientificName} &bull; {currentLanguageInfo.nativeName} ({currentLanguageInfo.name})
           </p>
         </div>
@@ -165,31 +165,31 @@ export default function TreatmentCard({ disease }) {
         <div className="flex items-center gap-2">
           <button
             onClick={handleCopy}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-950/60 border border-emerald-500/30 text-emerald-300 text-xs font-semibold hover:bg-emerald-900/60 transition-colors cursor-pointer"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-emerald-200 text-emerald-800 text-xs font-semibold hover:bg-emerald-50 transition-colors cursor-pointer shadow-sm"
           >
-            {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+            {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
             <span>{copied ? t('copiedRegimen') : t('copyRegimen')}</span>
           </button>
           
           <button
             onClick={handleDownloadPdf}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-semibold hover:bg-emerald-500/30 transition-colors cursor-pointer"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 border border-emerald-700 text-white text-xs font-semibold hover:bg-emerald-700 transition-colors cursor-pointer shadow-sm"
             title="Download Field Report (PDF) with full spray schedule in selected language"
           >
-            <FileDown className="w-3.5 h-3.5 text-emerald-400 stroke-[2.5]" />
+            <FileDown className="w-3.5 h-3.5 text-white stroke-[2.5]" />
             <span>{t('downloadReport')}</span>
           </button>
         </div>
       </div>
 
       {/* 3. Category Tabs (Localized) */}
-      <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl bg-[#06180e] border border-emerald-500/20 max-w-2xl">
+      <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl bg-emerald-50/80 border border-emerald-200 max-w-2xl">
         <button
           onClick={() => setActiveTab('fertilizer')}
           className={`flex-1 min-w-[140px] flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
             activeTab === 'fertilizer'
-              ? 'bg-emerald-500 text-black shadow-[0_0_15px_rgba(34,197,94,0.4)]'
-              : 'text-gray-400 hover:text-white'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
           }`}
         >
           <Package className="w-4 h-4" />
@@ -200,8 +200,8 @@ export default function TreatmentCard({ disease }) {
           onClick={() => setActiveTab('organic')}
           className={`flex-1 min-w-[140px] flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
             activeTab === 'organic'
-              ? 'bg-emerald-500 text-black shadow-[0_0_15px_rgba(34,197,94,0.4)]'
-              : 'text-gray-400 hover:text-white'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
           }`}
         >
           <Sprout className="w-4 h-4" />
@@ -212,8 +212,8 @@ export default function TreatmentCard({ disease }) {
           onClick={() => setActiveTab('chemical')}
           className={`flex-1 min-w-[140px] flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
             activeTab === 'chemical'
-              ? 'bg-emerald-500 text-black shadow-[0_0_15px_rgba(34,197,94,0.4)]'
-              : 'text-gray-400 hover:text-white'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
           }`}
         >
           <FlaskConical className="w-4 h-4" />
@@ -224,8 +224,8 @@ export default function TreatmentCard({ disease }) {
           onClick={() => setActiveTab('cultural')}
           className={`flex-1 min-w-[140px] flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
             activeTab === 'cultural'
-              ? 'bg-emerald-500 text-black shadow-[0_0_15px_rgba(34,197,94,0.4)]'
-              : 'text-gray-400 hover:text-white'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
           }`}
         >
           <Tractor className="w-4 h-4" />
@@ -236,41 +236,41 @@ export default function TreatmentCard({ disease }) {
       {/* Tab: Fertilizers & Manures (Simple Shopkeeper List) */}
       {activeTab === 'fertilizer' && shopGuide && (
         <div className="space-y-4 animate-fadeIn">
-          <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-3 text-xs text-emerald-200">
-            <Package className="w-4 h-4 flex-shrink-0 text-emerald-400" />
+          <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-3 text-xs text-emerald-900">
+            <Package className="w-4 h-4 flex-shrink-0 text-emerald-700" />
             <span>
               <strong>{t('presentToDealer')}:</strong> {shopGuide.simpleProblem} — Show these exact fertilizers and manures to the fertilizer shopkeeper.
             </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="p-5 rounded-2xl bg-[#082012] border border-emerald-500/25 space-y-3">
-              <h4 className="text-sm font-extrabold text-emerald-300 uppercase tracking-wider flex items-center gap-2">
-                <FlaskConical className="w-4 h-4" />
+            <div className="p-5 rounded-2xl bg-emerald-50/55 border border-emerald-200 space-y-3">
+              <h4 className="text-sm font-extrabold text-emerald-800 uppercase tracking-wider flex items-center gap-2">
+                <FlaskConical className="w-4 h-4 text-emerald-700" />
                 <span>{t('fertilizersHeader')}</span>
               </h4>
               <div className="space-y-3">
                 {shopGuide.fertilizers?.map((fert, idx) => (
-                  <div key={idx} className="p-3.5 rounded-xl bg-[#04140a] border border-emerald-500/20 space-y-1">
-                    <div className="text-sm font-bold text-white">{fert.name}</div>
-                    <div className="text-xs font-mono font-bold text-emerald-300">{fert.quantity}</div>
-                    <div className="text-xs text-gray-300">{fert.purpose}</div>
+                  <div key={idx} className="p-3.5 rounded-xl bg-white border border-emerald-200/80 shadow-xs space-y-1">
+                    <div className="text-sm font-bold text-slate-900">{fert.name}</div>
+                    <div className="text-xs font-mono font-bold text-emerald-700">{fert.quantity}</div>
+                    <div className="text-xs text-slate-600">{fert.purpose}</div>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="p-5 rounded-2xl bg-[#082012] border border-emerald-500/25 space-y-3">
-              <h4 className="text-sm font-extrabold text-green-300 uppercase tracking-wider flex items-center gap-2">
-                <Sprout className="w-4 h-4" />
+            <div className="p-5 rounded-2xl bg-emerald-50/55 border border-emerald-200 space-y-3">
+              <h4 className="text-sm font-extrabold text-green-800 uppercase tracking-wider flex items-center gap-2">
+                <Sprout className="w-4 h-4 text-green-700" />
                 <span>{t('manuresHeader')}</span>
               </h4>
               <div className="space-y-3">
                 {shopGuide.manures?.map((manure, idx) => (
-                  <div key={idx} className="p-3.5 rounded-xl bg-[#04140a] border border-emerald-500/20 space-y-1">
-                    <div className="text-sm font-bold text-white">{manure.name}</div>
-                    <div className="text-xs font-mono font-bold text-green-300">{manure.quantity}</div>
-                    <div className="text-xs text-gray-300">{manure.purpose}</div>
+                  <div key={idx} className="p-3.5 rounded-xl bg-white border border-emerald-200/80 shadow-xs space-y-1">
+                    <div className="text-sm font-bold text-slate-900">{manure.name}</div>
+                    <div className="text-xs font-mono font-bold text-green-700">{manure.quantity}</div>
+                    <div className="text-xs text-slate-600">{manure.purpose}</div>
                   </div>
                 ))}
               </div>
@@ -278,10 +278,10 @@ export default function TreatmentCard({ disease }) {
           </div>
 
           {shopGuide.avoid && (
-            <div className="p-3.5 rounded-xl bg-red-950/60 border border-red-500/40 flex items-start gap-2.5 text-xs text-red-200">
-              <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 flex items-start gap-2.5 text-xs text-red-800">
+              <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
               <div>
-                <strong className="text-red-300 uppercase">{t('avoidHeader')}:</strong> {shopGuide.avoid}
+                <strong className="text-red-900 uppercase">{t('avoidHeader')}:</strong> {shopGuide.avoid}
               </div>
             </div>
           )}
@@ -291,8 +291,8 @@ export default function TreatmentCard({ disease }) {
       {/* 4. Tab 1: Organic & Bio-Control */}
       {activeTab === 'organic' && (
         <div className="space-y-4 animate-fadeIn">
-          <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center gap-3 text-xs text-emerald-300">
-            <Info className="w-4 h-4 flex-shrink-0 text-emerald-400" />
+          <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-3 text-xs text-emerald-900">
+            <Info className="w-4 h-4 flex-shrink-0 text-emerald-700" />
             <span>{t('organicNote')}</span>
           </div>
 
@@ -300,21 +300,21 @@ export default function TreatmentCard({ disease }) {
             {locDisease.organicTreatments?.map((item, idx) => (
               <div 
                 key={idx} 
-                className="p-5 rounded-2xl bg-[#082012] border border-emerald-500/20 hover:border-emerald-400/40 transition-all space-y-3 flex flex-col justify-between"
+                className="p-5 rounded-2xl bg-white/90 border border-emerald-200 hover:border-emerald-400 hover:shadow-md transition-all space-y-3 flex flex-col justify-between"
               >
                 <div>
-                  <div className="w-8 h-8 rounded-xl bg-emerald-500/20 flex items-center justify-center text-emerald-400 mb-3">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 mb-3">
                     <Sprout className="w-4 h-4" />
                   </div>
-                  <h4 className="text-base font-bold text-white">{item.title}</h4>
-                  <p className="text-xs text-gray-300 mt-2 leading-relaxed">{item.notes}</p>
+                  <h4 className="text-base font-bold text-slate-900">{item.title}</h4>
+                  <p className="text-xs text-slate-600 mt-2 leading-relaxed">{item.notes}</p>
                 </div>
                 
-                <div className="pt-3 border-t border-emerald-500/15">
-                  <span className="text-[11px] font-semibold text-emerald-400 uppercase tracking-wide">
+                <div className="pt-3 border-t border-emerald-100">
+                  <span className="text-[11px] font-semibold text-emerald-700 uppercase tracking-wide">
                     {t('recommendedDosage')}
                   </span>
-                  <div className="text-sm font-mono font-bold text-white bg-black/40 px-3 py-1.5 rounded-lg mt-1 border border-emerald-500/20">
+                  <div className="text-sm font-mono font-bold text-slate-900 bg-emerald-50 px-3 py-1.5 rounded-lg mt-1 border border-emerald-200">
                     {item.dosage}
                   </div>
                 </div>
@@ -327,8 +327,8 @@ export default function TreatmentCard({ disease }) {
       {/* 5. Tab 2: Chemical Solutions */}
       {activeTab === 'chemical' && (
         <div className="space-y-4 animate-fadeIn">
-          <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center gap-3 text-xs text-amber-300">
-            <AlertTriangle className="w-4 h-4 flex-shrink-0 text-amber-400" />
+          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center gap-3 text-xs text-amber-900">
+            <AlertTriangle className="w-4 h-4 flex-shrink-0 text-amber-600" />
             <span>{t('chemicalNote')}</span>
           </div>
 
@@ -336,27 +336,27 @@ export default function TreatmentCard({ disease }) {
             {locDisease.chemicalTreatments?.map((chem, idx) => (
               <div 
                 key={idx} 
-                className="p-5 rounded-2xl bg-[#082012] border border-emerald-500/20 hover:border-emerald-400/40 transition-all space-y-3 flex flex-col justify-between"
+                className="p-5 rounded-2xl bg-white/90 border border-emerald-200 hover:border-emerald-400 hover:shadow-md transition-all space-y-3 flex flex-col justify-between"
               >
                 <div>
-                  <div className="w-8 h-8 rounded-xl bg-amber-500/20 flex items-center justify-center text-amber-400 mb-3">
+                  <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 mb-3">
                     <FlaskConical className="w-4 h-4" />
                   </div>
-                  <h4 className="text-base font-bold text-white">{chem.name}</h4>
-                  <div className="inline-block px-2.5 py-1 rounded-md bg-white/5 text-[11px] font-medium text-gray-300 mt-1">
+                  <h4 className="text-base font-bold text-slate-900">{chem.name}</h4>
+                  <div className="inline-block px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-[11px] font-medium text-emerald-800 mt-1">
                     {chem.stage}
                   </div>
                 </div>
 
-                <div className="space-y-2 pt-3 border-t border-emerald-500/15">
+                <div className="space-y-2 pt-3 border-t border-emerald-100">
                   <div>
-                    <span className="text-[11px] text-gray-400">{t('targetDosage')}</span>
-                    <div className="text-sm font-mono font-bold text-emerald-300 bg-black/40 px-2.5 py-1 rounded-md border border-emerald-500/20 mt-0.5">
+                    <span className="text-[11px] text-slate-500">{t('targetDosage')}</span>
+                    <div className="text-sm font-mono font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200 mt-0.5">
                       {chem.dosage}
                     </div>
                   </div>
-                  <div className="text-xs text-gray-300">
-                    <span className="text-gray-400">{t('interval')}</span> {chem.interval}
+                  <div className="text-xs text-slate-700">
+                    <span className="text-slate-500">{t('interval')}</span> {chem.interval}
                   </div>
                 </div>
               </div>
@@ -368,22 +368,22 @@ export default function TreatmentCard({ disease }) {
       {/* 6. Tab 3: Cultural & Agronomic */}
       {activeTab === 'cultural' && (
         <div className="space-y-4 animate-fadeIn">
-          <div className="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center gap-3 text-xs text-blue-300">
-            <Tractor className="w-4 h-4 flex-shrink-0 text-blue-400" />
+          <div className="p-3.5 rounded-xl bg-sky-50 border border-sky-200 flex items-center gap-3 text-xs text-sky-900">
+            <Tractor className="w-4 h-4 flex-shrink-0 text-sky-700" />
             <span>{t('culturalNote')}</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {locDisease.prevention?.map((practice, idx) => (
-              <div key={idx} className="p-4 rounded-2xl bg-[#082012] border border-emerald-500/20 flex items-start gap-3.5">
-                <div className="w-6 h-6 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-400 flex-shrink-0 mt-0.5">
+              <div key={idx} className="p-4 rounded-2xl bg-white/90 border border-emerald-200 flex items-start gap-3.5 shadow-xs">
+                <div className="w-6 h-6 rounded-full bg-emerald-600 flex items-center justify-center text-white flex-shrink-0 mt-0.5">
                   <Check className="w-3.5 h-3.5 stroke-[3]" />
                 </div>
                 <div>
-                  <h5 className="text-sm font-bold text-white">
+                  <h5 className="text-sm font-bold text-slate-900">
                     {t('agronomicProtocol')}{idx + 1}
                   </h5>
-                  <p className="text-xs text-gray-300 mt-1 leading-relaxed">{practice}</p>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">{practice}</p>
                 </div>
               </div>
             ))}

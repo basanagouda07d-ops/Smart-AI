@@ -224,7 +224,79 @@ const PARTICLES = [
 /**
  * Lightweight ambient botanical forest & subtle particle layer (CPU/mobile friendly).
  */
-export function BotanicalAmbientBackdrop({ variant = 'default' }) {
+export function BotanicalAmbientBackdrop({ variant = 'default', theme = 'dark' }) {
+  if (theme === 'light') {
+    return (
+      <div className="pointer-events-none absolute inset-0 overflow-hidden -z-10" aria-hidden="true">
+        {/* Soft pastel sage waves matching crisp light botanical theme */}
+        <svg
+          className="absolute inset-0 w-full h-full object-cover opacity-70"
+          viewBox="0 0 1440 820"
+          preserveAspectRatio="none"
+          fill="none"
+        >
+          <path
+            d="M0 120 C 320 40, 620 220, 1020 110 C 1240 50, 1360 95, 1440 70 L 1440 0 L 0 0 Z"
+            fill="#e8f6ed"
+            fillOpacity="0.65"
+          />
+          <path
+            d="M0 640 C 380 540, 680 760, 1080 650 C 1280 595, 1380 620, 1440 590 L 1440 820 L 0 820 Z"
+            fill="#d3edd9"
+            fillOpacity="0.55"
+          />
+          <path
+            d="M0 710 C 420 620, 820 790, 1440 660 L 1440 820 L 0 820 Z"
+            fill="#bfe5ca"
+            fillOpacity="0.45"
+          />
+        </svg>
+
+        {/* Left edge translucent botanical leaves */}
+        <svg
+          className="absolute -left-14 bottom-10 w-64 sm:w-80 h-64 sm:h-80 text-emerald-300/45 botanical-drift"
+          viewBox="0 0 240 240"
+          fill="none"
+        >
+          <path d="M25 220 C50 155 82 95 130 35" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
+          <path d="M55 170 C20 135 20 88 52 58 C78 90 80 132 55 170 Z" fill="currentColor" />
+          <path d="M84 128 C126 116 154 88 158 52 C122 60 96 86 84 128 Z" fill="currentColor" fillOpacity="0.8" />
+          <path d="M36 205 C88 196 122 175 136 144 C96 142 62 162 36 205 Z" fill="currentColor" fillOpacity="0.65" />
+        </svg>
+
+        {/* Right edge translucent botanical leaves */}
+        <svg
+          className="absolute -right-12 top-16 w-60 sm:w-80 h-60 sm:h-80 text-emerald-300/45 botanical-drift-reverse"
+          viewBox="0 0 240 240"
+          fill="none"
+        >
+          <path d="M210 220 C186 150 156 96 112 36" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
+          <path d="M180 165 C215 132 216 84 185 55 C158 86 156 128 180 165 Z" fill="currentColor" />
+          <path d="M150 120 C112 108 86 82 82 48 C118 56 140 82 150 120 Z" fill="currentColor" fillOpacity="0.75" />
+        </svg>
+
+        {/* Bottom-right soft mint glow */}
+        <div className="hidden sm:block absolute -bottom-24 -right-24 w-[420px] h-[420px] rounded-full bg-emerald-200/45 blur-[95px]" />
+
+        {/* Subtle GPU floating particles */}
+        {PARTICLES.map((p, i) => (
+          <span
+            key={i}
+            className="hidden sm:block absolute rounded-full bg-emerald-400/35 particle-dot"
+            style={{
+              left: p.left,
+              top: p.top,
+              width: `${p.size}px`,
+              height: `${p.size}px`,
+              animationDelay: p.delay,
+              animationDuration: p.duration
+            }}
+          />
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden -z-10" aria-hidden="true">
       {/* Soft slow-drifting emerald gradient aura */}

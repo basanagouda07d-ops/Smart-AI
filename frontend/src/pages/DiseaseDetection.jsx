@@ -33,6 +33,23 @@ import { generateFieldReportPdf } from '../utils/generateFieldReportPdf';
 import { useLanguage } from '../context/LanguageContext';
 import { AnimatedCounter, MOTION_EASE } from '../components/MotionPrimitives';
 
+function getLightSeverityBadge(severity) {
+  const s = (severity || '').toLowerCase();
+  if (s.includes('healthy') || s.includes('none')) {
+    return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+  }
+  if (s.includes('moderate')) {
+    return 'bg-amber-50 text-amber-700 border-amber-200';
+  }
+  if (s.includes('high')) {
+    return 'bg-orange-50 text-orange-700 border-orange-200';
+  }
+  if (s.includes('severe') || s.includes('critical')) {
+    return 'bg-red-50 text-red-700 border-red-200';
+  }
+  return 'bg-slate-50 text-slate-700 border-slate-200';
+}
+
 export default function DiseaseDetection() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -320,15 +337,15 @@ export default function DiseaseDetection() {
 
       {/* Page Title & Breadcrumbs */}
       <div className="space-y-2">
-        <div className="flex items-center gap-2 text-xs font-semibold text-emerald-400">
+        <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700">
           <span className="hover:underline cursor-pointer" onClick={() => navigate('/')}>Home</span>
           <span>/</span>
-          <span className="text-gray-300">Disease Detection</span>
+          <span className="text-slate-500">Disease Detection</span>
         </div>
-        <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
+        <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
           AI Onion Disease Diagnostic Lab
         </h1>
-        <p className="text-gray-400 text-sm sm:text-base max-w-2xl">
+        <p className="text-slate-600 text-sm sm:text-base max-w-2xl">
           Upload or capture an onion leaf photo to detect Early Blight, Purple Blotch, Stemphylium Blight, or verify crop health with 87%+ accuracy.
         </p>
       </div>
@@ -339,20 +356,20 @@ export default function DiseaseDetection() {
         {/* Left Column: Image Input & Preview with HUD (6 cols) */}
         <div className="lg:col-span-6 space-y-6">
 
-          <div className="glass-panel rounded-3xl p-6 border border-emerald-500/25 space-y-6">
+          <div className="light-glass-card rounded-3xl p-6 space-y-6">
 
-            <div className="flex items-center justify-between border-b border-emerald-500/15 pb-4">
+            <div className="flex items-center justify-between border-b border-emerald-100 pb-4">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-emerald-500/20 flex items-center justify-center text-emerald-400">
+                <div className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
                   <Upload className="w-4 h-4" />
                 </div>
-                <h3 className="text-base font-bold text-white">Image Input & Viewfinder</h3>
+                <h3 className="text-base font-bold text-slate-900">Image Input & Viewfinder</h3>
               </div>
 
               {imagePreviewUrl && (
                 <button
                   onClick={resetAll}
-                  className="flex items-center gap-1.5 text-xs text-emerald-400 hover:text-emerald-300 transition-colors"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-800 transition-colors cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>New Scan</span>
@@ -362,7 +379,7 @@ export default function DiseaseDetection() {
 
             {/* Webcam Live Stream View */}
             {isWebcamActive && (
-              <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-black border-2 border-emerald-400">
+              <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-black border-2 border-emerald-500">
                 <video
                   ref={videoRef}
                   autoPlay
@@ -381,14 +398,14 @@ export default function DiseaseDetection() {
                 <div className="absolute bottom-4 inset-x-0 flex items-center justify-center gap-4">
                   <button
                     onClick={captureWebcamSnapshot}
-                    className="glow-btn px-6 py-2.5 rounded-full font-bold text-sm text-black flex items-center gap-2"
+                    className="light-glow-btn px-6 py-2.5 rounded-full font-bold text-sm text-white flex items-center gap-2 cursor-pointer"
                   >
                     <Camera className="w-4 h-4" />
                     <span>Capture Snapshot</span>
                   </button>
                   <button
                     onClick={cancelWebcam}
-                    className="px-4 py-2.5 rounded-full bg-red-500/20 text-red-300 border border-red-500/40 text-sm font-semibold hover:bg-red-500/30"
+                    className="px-4 py-2.5 rounded-full bg-red-600/90 text-white border border-red-400 text-sm font-semibold hover:bg-red-700 cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -407,8 +424,8 @@ export default function DiseaseDetection() {
                     onDrop={handleDrop}
                     onClick={() => fileInputRef.current?.click()}
                     className={`relative aspect-[4/3] rounded-2xl border-2 border-dashed transition-all flex flex-col items-center justify-center p-8 text-center cursor-pointer group ${isDragging
-                        ? 'border-emerald-400 bg-emerald-500/15 scale-[1.01] shadow-[0_0_30px_rgba(52,211,153,0.25)]'
-                        : 'border-emerald-500/30 hover:border-emerald-400/60 bg-[#04130a]/60 hover:bg-[#071f11]/60'
+                        ? 'border-emerald-500 bg-emerald-50 scale-[1.01] shadow-[0_12px_30px_rgba(22,163,74,0.16)]'
+                        : 'border-emerald-300 hover:border-emerald-500 bg-emerald-50/45 hover:bg-emerald-50/80'
                       }`}
                   >
                     <input
@@ -419,19 +436,19 @@ export default function DiseaseDetection() {
                       className="hidden"
                     />
 
-                    <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 group-hover:scale-110 group-hover:shadow-[0_0_25px_rgba(34,197,94,0.4)] transition-all mb-4 animate-float-slow">
+                    <div className="w-16 h-16 rounded-2xl bg-white border border-emerald-200 flex items-center justify-center text-emerald-700 group-hover:scale-110 shadow-sm transition-all mb-4 animate-float-slow">
                       <Upload className="w-8 h-8 stroke-[2.2]" />
                     </div>
 
-                    <h4 className="text-base font-bold text-white mb-1">
+                    <h4 className="text-base font-bold text-slate-900 mb-1">
                       Drag &amp; Drop Onion Image Here
                     </h4>
-                    <p className="text-xs text-gray-400 max-w-xs mb-4">
+                    <p className="text-xs text-slate-600 max-w-xs mb-4">
                       Supports JPG, PNG, WEBP up to 25MB. High resolution close-ups yield highest accuracy.
                     </p>
 
                     <div className="flex items-center gap-3">
-                      <span className="glow-btn px-5 py-2 rounded-full text-xs font-bold text-black">
+                      <span className="light-glow-btn px-5 py-2 rounded-full text-xs font-bold text-white">
                         Browse Files
                       </span>
                       <button
@@ -440,7 +457,7 @@ export default function DiseaseDetection() {
                           e.stopPropagation();
                           startWebcam();
                         }}
-                        className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 text-xs font-semibold hover:bg-emerald-900"
+                        className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-emerald-200 text-emerald-800 text-xs font-semibold hover:bg-emerald-50 shadow-xs cursor-pointer"
                       >
                         <Camera className="w-3.5 h-3.5" />
                         <span>Use Camera</span>
@@ -557,14 +574,14 @@ export default function DiseaseDetection() {
 
             {/* Scanning Progress Bar */}
             {isScanning && (
-              <div className="space-y-2 p-4 rounded-2xl bg-[#061c10] border border-emerald-500/30 animate-fadeIn">
+              <div className="space-y-2 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 animate-fadeIn">
                 <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-emerald-300 font-mono">{scanPhaseText}</span>
-                  <span className="text-emerald-400 font-bold">{scanProgress}%</span>
+                  <span className="text-emerald-800 font-mono">{scanPhaseText}</span>
+                  <span className="text-emerald-700 font-bold">{scanProgress}%</span>
                 </div>
-                <div className="w-full h-2 rounded-full bg-emerald-950 overflow-hidden">
+                <div className="w-full h-2 rounded-full bg-emerald-100 overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-r from-emerald-500 to-green-300 transition-all duration-300 rounded-full"
+                    className="h-full bg-gradient-to-r from-emerald-600 to-green-500 transition-all duration-300 rounded-full"
                     style={{ width: `${scanProgress}%` }}
                   />
                 </div>
@@ -572,13 +589,13 @@ export default function DiseaseDetection() {
             )}
 
             {/* Persistent Image & Diagnostic Storage Badge */}
-            <div className="p-4 rounded-2xl bg-[#04140a]/80 border border-emerald-500/25 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 flex-shrink-0">
+            <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200/80 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-white border border-emerald-200 flex items-center justify-center text-emerald-700 flex-shrink-0 shadow-xs">
                 <Database className="w-5 h-5" />
               </div>
               <div className="text-xs space-y-0.5">
-                <span className="font-bold text-gray-200 block">Persistent Input Image & Scan Storage</span>
-                <span className="text-gray-400 text-[11px] leading-relaxed block">
+                <span className="font-bold text-slate-900 block">Persistent Input Image & Scan Storage</span>
+                <span className="text-slate-600 text-[11px] leading-relaxed block">
                   Every uploaded crop image is stored securely on the backend server and cataloged in the local database for historical monitoring.
                 </span>
               </div>
@@ -592,36 +609,36 @@ export default function DiseaseDetection() {
         <div className="lg:col-span-6 space-y-6">
 
           {validationError ? (
-            <div className="glass-panel rounded-3xl p-8 sm:p-10 border border-red-500/40 space-y-6 animate-fadeIn bg-gradient-to-b from-[#180a0a]/90 to-[#0c0505]/90">
+            <div className="light-glass-card rounded-3xl p-8 sm:p-10 border-red-200 space-y-6 animate-fadeIn bg-gradient-to-b from-red-50/70 to-white/95">
               <div className="flex items-start gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-red-500/20 border border-red-500/40 flex items-center justify-center text-red-400 flex-shrink-0">
+                <div className="w-14 h-14 rounded-2xl bg-red-100 border border-red-200 flex items-center justify-center text-red-600 flex-shrink-0">
                   <AlertTriangle className="w-7 h-7 stroke-[2.2]" />
                 </div>
                 <div className="space-y-1">
-                  <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-mono font-bold bg-red-500/20 text-red-300 border border-red-500/30">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-mono font-bold bg-red-100 text-red-700 border border-red-200">
                     {['blurry_image', 'low_resolution', 'poor_lighting'].includes(validationError.rejectionType)
                       ? 'UNCLEAR OR BLURRY IMAGE'
                       : validationError.rejectionType === 'server_error'
                         ? 'VERIFICATION UNAVAILABLE'
                         : 'NOT AN ONION PLANT'}
                   </div>
-                  <h3 className="text-2xl font-black text-white tracking-tight">
+                  <h3 className="text-2xl font-black text-slate-900 tracking-tight">
                     {['blurry_image', 'low_resolution', 'poor_lighting'].includes(validationError.rejectionType)
                       ? 'Unclear / Blurry Photo Rejected'
                       : validationError.rejectionType === 'server_error'
                         ? 'Diagnostic Verification Failed'
                         : 'Not an Onion Plant'}
                   </h3>
-                  <p className="text-xs text-red-300/90 font-medium">
+                  <p className="text-xs text-red-700 font-medium">
                     {validationError.reason}
                   </p>
                 </div>
               </div>
 
               {validationError.rejectionType === 'server_error' ? (
-                <div className="p-4 rounded-2xl bg-[#090303] border border-red-500/25 space-y-2 text-xs text-gray-300">
-                  <h5 className="font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                    <Info className="w-4 h-4 text-red-400" />
+                <div className="p-4 rounded-2xl bg-red-50/70 border border-red-200 space-y-2 text-xs text-slate-700">
+                  <h5 className="font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                    <Info className="w-4 h-4 text-red-600" />
                     AI Server Connection / Wake-Up Notice:
                   </h5>
                   <p className="leading-relaxed">
@@ -629,38 +646,38 @@ export default function DiseaseDetection() {
                   </p>
                 </div>
               ) : (
-                <div className="p-4 rounded-2xl bg-[#090303] border border-red-500/25 space-y-3 text-xs text-gray-300">
-                  <h5 className="font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                    <Info className="w-4 h-4 text-red-400" />
+                <div className="p-4 rounded-2xl bg-red-50/70 border border-red-200 space-y-3 text-xs text-slate-700">
+                  <h5 className="font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                    <Info className="w-4 h-4 text-red-600" />
                     Strict Onion Foliage &amp; Clarity Standard:
                   </h5>
                   <p className="leading-relaxed">
                     AgriAI only scans <strong>clear, sharp images of Allium cepa (onion) leaves or plants</strong>. Blurry, dark, low-resolution photos and non-onion subjects (vehicles, people, objects, screenshots, or other plants) are automatically rejected.
                   </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 font-mono text-[11px] text-gray-400">
-                    <div>• Foliage detected: <span className="text-red-400 font-bold">{validationError.vegetationRatio}%</span></div>
-                    <div>• Onion Score: <span className="text-red-400 font-bold">{validationError.onionScore} / 100</span></div>
-                    <div>• Image Clarity: <span className="text-red-400 font-bold">{validationError.clarityScore ?? 0} / 100</span></div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 font-mono text-[11px] text-slate-600">
+                    <div>• Foliage detected: <span className="text-red-700 font-bold">{validationError.vegetationRatio}%</span></div>
+                    <div>• Onion Score: <span className="text-red-700 font-bold">{validationError.onionScore} / 100</span></div>
+                    <div>• Image Clarity: <span className="text-red-700 font-bold">{validationError.clarityScore ?? 0} / 100</span></div>
                   </div>
                 </div>
               )}
 
               {validationError.rejectionType !== 'server_error' && (
                 <div className="space-y-2">
-                  <span className="text-xs font-bold text-white uppercase tracking-wide">
+                  <span className="text-xs font-bold text-slate-900 uppercase tracking-wide">
                     How to take a valid onion leaf photo:
                   </span>
-                  <ul className="space-y-1.5 text-xs text-gray-300">
+                  <ul className="space-y-1.5 text-xs text-slate-700">
                     <li className="flex items-center gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
                       <span>Focus closely on infected or healthy tubular onion leaves.</span>
                     </li>
                     <li className="flex items-center gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
                       <span>Ensure good daytime field lighting without excessive shadows.</span>
                     </li>
                     <li className="flex items-center gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
                       <span>Avoid heavy background clutter (soil, hands, or machinery).</span>
                     </li>
                   </ul>
@@ -671,7 +688,7 @@ export default function DiseaseDetection() {
                 {validationError.rejectionType === 'server_error' && selectedImage && (
                   <button
                     onClick={() => startAnalysis(selectedImage)}
-                    className="glow-btn px-6 py-2.5 rounded-xl font-bold text-xs text-black"
+                    className="light-glow-btn px-6 py-2.5 rounded-xl font-bold text-xs text-white cursor-pointer"
                   >
                     Retry Scan
                   </button>
@@ -679,24 +696,24 @@ export default function DiseaseDetection() {
                 <button
                   onClick={resetAll}
                   className={validationError.rejectionType === 'server_error'
-                    ? 'px-6 py-2.5 rounded-xl font-bold text-xs bg-white/10 hover:bg-white/15 text-white border border-white/15 transition-colors'
-                    : 'glow-btn px-6 py-2.5 rounded-xl font-bold text-xs text-black'}
+                    ? 'px-6 py-2.5 rounded-xl font-bold text-xs bg-white hover:bg-emerald-50 text-slate-800 border border-emerald-200 transition-colors cursor-pointer'
+                    : 'light-glow-btn px-6 py-2.5 rounded-xl font-bold text-xs text-white cursor-pointer'}
                 >
                   Upload Another Onion Photo
                 </button>
               </div>
             </div>
           ) : !detectionResult ? (
-            <div className="glass-panel rounded-3xl p-8 sm:p-12 border border-emerald-500/20 flex flex-col items-center justify-center text-center space-y-4 min-h-[460px]">
-              <div className="w-20 h-20 rounded-3xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 animate-pulse-slow">
+            <div className="light-glass-card rounded-3xl p-8 sm:p-12 flex flex-col items-center justify-center text-center space-y-4 min-h-[460px]">
+              <div className="w-20 h-20 rounded-3xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 animate-pulse-slow shadow-sm">
                 <Sparkles className="w-10 h-10 stroke-[1.8]" />
               </div>
-              <h3 className="text-xl font-bold text-white">Diagnostic Results Awaiting Input</h3>
-              <p className="text-xs sm:text-sm text-gray-400 max-w-md leading-relaxed">
+              <h3 className="text-xl font-bold text-slate-900">Diagnostic Results Awaiting Input</h3>
+              <p className="text-xs sm:text-sm text-slate-600 max-w-md leading-relaxed">
                 Upload an onion foliage photo or snap a picture using your camera. The deep neural network will store the image in your backend database and instantly compute disease probabilities, severity levels, and tailored treatment plans.
               </p>
-              <div className="flex items-center gap-2 text-xs font-mono text-emerald-400/80 bg-emerald-500/10 px-4 py-2 rounded-full border border-emerald-500/20">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+              <div className="flex items-center gap-2 text-xs font-mono text-emerald-800 bg-emerald-50 px-4 py-2 rounded-full border border-emerald-200">
+                <ShieldCheck className="w-4 h-4 text-emerald-600" />
                 <span>Deep Learning Vision Active</span>
               </div>
             </div>
@@ -704,30 +721,30 @@ export default function DiseaseDetection() {
             <div className="space-y-6 animate-fadeIn">
 
               {/* Primary Diagnostic Summary Card */}
-              <div className="glass-panel rounded-3xl p-6 sm:p-8 border border-emerald-500/30 space-y-6">
+              <div className="light-glass-card rounded-3xl p-6 sm:p-8 space-y-6">
 
                     {/* Result Status Header */}
-                    <div className="flex items-start justify-between gap-4 border-b border-emerald-500/20 pb-5">
+                    <div className="flex items-start justify-between gap-4 border-b border-emerald-100 pb-5">
                       <div className="space-y-1">
-                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border border-emerald-500/30 bg-emerald-500/10 text-emerald-300">
-                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border border-emerald-200 bg-emerald-50 text-emerald-800">
+                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
                           <span>Verified Onion Crop ({cropValidationResult?.onionScore || 96}%) &bull; Diagnosis Confirmed</span>
                         </div>
-                        <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+                        <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
                           {locResult ? locResult.name : detectionResult.name}
                         </h2>
-                        <p className="text-xs font-mono italic text-emerald-400/90">
+                        <p className="text-xs font-mono italic text-emerald-700">
                           Pathogen: {detectionResult.scientificName} {language !== 'en' && `(${detectionResult.name})`}
                         </p>
                       </div>
 
                       {/* Confidence Badge */}
                       <div className="flex flex-col items-end">
-                        <span className="text-[11px] font-medium text-gray-400">{t('accuracyScore')}</span>
-                        <div className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-green-300">
+                        <span className="text-[11px] font-medium text-slate-500">{t('accuracyScore')}</span>
+                        <div className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-700 to-green-600">
                           <AnimatedCounter value={Number(detectionResult.confidence) || 0} decimals={1} suffix="%" />
                         </div>
-                        <span className="text-[10px] text-emerald-400/80 font-mono">
+                        <span className="text-[10px] text-emerald-700 font-mono font-semibold">
                           Latency: {detectionResult.inferenceTimeMs}ms
                         </span>
                       </div>
@@ -735,57 +752,57 @@ export default function DiseaseDetection() {
 
                     {/* Key Attributes Grid */}
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                      <div className="p-3.5 rounded-2xl bg-[#061a0f] border border-emerald-500/20">
-                        <span className="text-[11px] text-gray-400">{t('pathologyType')}</span>
-                        <div className="text-sm font-bold text-white mt-0.5">
+                      <div className="p-3.5 rounded-2xl bg-emerald-50/60 border border-emerald-200/70">
+                        <span className="text-[11px] text-slate-500">{t('pathologyType')}</span>
+                        <div className="text-sm font-bold text-slate-900 mt-0.5">
                           {locResult?.category || detectionResult.category}
                         </div>
                       </div>
 
-                      <div className="p-3.5 rounded-2xl bg-[#061a0f] border border-emerald-500/20">
-                        <span className="text-[11px] text-gray-400">{t('foliarSeverity')}</span>
-                        <div className={`text-sm font-bold mt-0.5 inline-block px-2 py-0.5 rounded-md border ${detectionResult.severityColor}`}>
+                      <div className="p-3.5 rounded-2xl bg-emerald-50/60 border border-emerald-200/70">
+                        <span className="text-[11px] text-slate-500">{t('foliarSeverity')}</span>
+                        <div className={`text-sm font-bold mt-0.5 inline-block px-2 py-0.5 rounded-md border ${getLightSeverityBadge(detectionResult.severity)}`}>
                           {detectionResult.severity}
                         </div>
                       </div>
 
-                      <div className="p-3.5 rounded-2xl bg-[#061a0f] border border-emerald-500/20 col-span-2 sm:col-span-1">
-                        <span className="text-[11px] text-gray-400">{t('interventionUrgency')}</span>
-                        <div className="text-sm font-bold text-white mt-0.5">
+                      <div className="p-3.5 rounded-2xl bg-emerald-50/60 border border-emerald-200/70 col-span-2 sm:col-span-1">
+                        <span className="text-[11px] text-slate-500">{t('interventionUrgency')}</span>
+                        <div className="text-sm font-bold text-slate-900 mt-0.5">
                           {detectionResult.id === 'healthy' ? t('routineMonitoring') : t('immediateAction')}
                         </div>
                       </div>
                     </div>
 
                 {/* Image-Derived Biometric Analysis */}
-                <div className="p-4 rounded-2xl bg-[#04120a] border border-emerald-500/25 space-y-2.5">
-                  <div className="flex items-center justify-between text-xs border-b border-emerald-500/15 pb-2">
-                    <span className="font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+                <div className="p-4 rounded-2xl bg-emerald-50/50 border border-emerald-200 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs border-b border-emerald-200/70 pb-2">
+                    <span className="font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
                       Dynamic Image Biometrics (Computed from Pixels)
                     </span>
-                    <span className="text-[10px] font-mono text-emerald-400">
+                    <span className="text-[10px] font-mono text-emerald-700 font-semibold">
                       Evaluated on 50,176 pixels
                     </span>
                   </div>
 
                   <div className="grid grid-cols-3 gap-2 pt-1 text-center">
-                    <div className="p-2.5 rounded-xl bg-[#071f12] border border-emerald-500/20">
-                      <div className="text-[10px] text-gray-400">Accuracy Score</div>
-                      <div className="text-base font-black text-emerald-300 font-mono">{detectionResult.confidence}%</div>
+                    <div className="p-2.5 rounded-xl bg-white border border-emerald-200/80 shadow-xs">
+                      <div className="text-[10px] text-slate-500">Accuracy Score</div>
+                      <div className="text-base font-black text-emerald-700 font-mono">{detectionResult.confidence}%</div>
                     </div>
-                    <div className="p-2.5 rounded-xl bg-[#071f12] border border-emerald-500/20">
-                      <div className="text-[10px] text-gray-400">Lesion Density</div>
-                      <div className="text-base font-black text-amber-300 font-mono">{detectionResult.lesionArea || 14}%</div>
+                    <div className="p-2.5 rounded-xl bg-white border border-emerald-200/80 shadow-xs">
+                      <div className="text-[10px] text-slate-500">Lesion Density</div>
+                      <div className="text-base font-black text-amber-600 font-mono">{detectionResult.lesionArea || 14}%</div>
                     </div>
-                    <div className="p-2.5 rounded-xl bg-[#071f12] border border-emerald-500/20">
-                      <div className="text-[10px] text-gray-400">Chlorophyll Index</div>
-                      <div className="text-base font-black text-white font-mono">{detectionResult.chlorophyllIndex || 65}%</div>
+                    <div className="p-2.5 rounded-xl bg-white border border-emerald-200/80 shadow-xs">
+                      <div className="text-[10px] text-slate-500">Chlorophyll Index</div>
+                      <div className="text-base font-black text-slate-900 font-mono">{detectionResult.chlorophyllIndex || 65}%</div>
                     </div>
                   </div>
 
                   {detectionResult.diagnosticBasis && (
-                    <div className="text-[11px] text-emerald-300/90 pt-1 font-mono">
+                    <div className="text-[11px] text-emerald-800 pt-1 font-mono">
                       &bull; {detectionResult.diagnosticBasis}
                     </div>
                   )}
@@ -793,8 +810,8 @@ export default function DiseaseDetection() {
 
                 {/* Multi-Class Probability Breakdown */}
                 <div className="space-y-2.5 pt-2">
-                  <span className="text-xs font-bold text-gray-300 uppercase tracking-wider flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5 text-emerald-400" />
+                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                    <Layers className="w-3.5 h-3.5 text-emerald-700" />
                     Classification Probability Distribution
                   </span>
 
@@ -802,15 +819,15 @@ export default function DiseaseDetection() {
                     {detectionResult.probabilities?.map((item, idx) => (
                       <div key={idx} className="space-y-1">
                         <div className="flex justify-between text-xs">
-                          <span className="text-gray-300 font-medium">{item.name}</span>
-                          <span className="font-mono font-bold text-emerald-400">{item.probability}%</span>
+                          <span className="text-slate-700 font-medium">{item.name}</span>
+                          <span className="font-mono font-bold text-emerald-700">{item.probability}%</span>
                         </div>
-                        <div className="w-full h-1.5 rounded-full bg-emerald-950 overflow-hidden">
+                        <div className="w-full h-2 rounded-full bg-emerald-100 overflow-hidden">
                           <motion.div
                             initial={{ width: 0 }}
                             animate={{ width: `${item.probability}%` }}
                             transition={{ duration: 0.55, delay: idx * 0.06, ease: MOTION_EASE }}
-                            className={`h-full rounded-full ${idx === 0 ? 'bg-gradient-to-r from-emerald-400 to-green-300' : 'bg-emerald-700/50'
+                            className={`h-full rounded-full ${idx === 0 ? 'bg-gradient-to-r from-emerald-600 to-green-500' : 'bg-emerald-300'
                               }`}
                           />
                         </div>
@@ -820,15 +837,15 @@ export default function DiseaseDetection() {
                 </div>
 
                 {/* Symptoms Summary */}
-                <div className="space-y-2 pt-2 border-t border-emerald-500/15">
-                  <h4 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                    <Info className="w-3.5 h-3.5 text-emerald-400" />
+                <div className="space-y-2 pt-2 border-t border-emerald-100">
+                  <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                    <Info className="w-3.5 h-3.5 text-emerald-700" />
                     Characteristic Foliage Symptoms
                   </h4>
-                  <ul className="space-y-1.5 text-xs text-gray-300">
+                  <ul className="space-y-1.5 text-xs text-slate-700">
                     {detectionResult.symptoms?.map((symptom, idx) => (
                       <li key={idx} className="flex items-start gap-2">
-                        <span className="text-emerald-400 font-bold">•</span>
+                        <span className="text-emerald-600 font-bold">•</span>
                         <span>{symptom}</span>
                       </li>
                     ))}
@@ -836,14 +853,14 @@ export default function DiseaseDetection() {
                 </div>
 
                 {/* Weather & Environmental Spread Conditions */}
-                <div className="p-4 rounded-2xl bg-[#061a0f] border border-emerald-500/20 space-y-1.5">
-                  <div className="text-xs font-bold text-emerald-300">Optimal Disease Microclimate:</div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-gray-300">
+                <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-1.5">
+                  <div className="text-xs font-bold text-emerald-800">Optimal Disease Microclimate:</div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-700">
                     <div>
-                      <span className="text-gray-400">Temperature:</span> {detectionResult.spreadConditions?.temperature || '21°C - 30°C'}
+                      <span className="text-slate-500">Temperature:</span> {detectionResult.spreadConditions?.temperature || '21°C - 30°C'}
                     </div>
                     <div>
-                      <span className="text-gray-400">Humidity:</span> {detectionResult.spreadConditions?.humidity || '80%+ relative humidity'}
+                      <span className="text-slate-500">Humidity:</span> {detectionResult.spreadConditions?.humidity || '80%+ relative humidity'}
                     </div>
                   </div>
                 </div>
@@ -853,7 +870,7 @@ export default function DiseaseDetection() {
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       onClick={() => generateFieldReportPdf({ ...detectionResult, imagePreviewUrl, language }, { farmerName: user?.farmName || user?.name || 'Verified Onion Grower', language })}
-                      className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-500 via-green-500 to-emerald-600 hover:from-emerald-400 hover:to-green-400 text-black shadow-[0_0_20px_rgba(34,197,94,0.35)] transition-all cursor-pointer transform hover:scale-[1.02]"
+                      className="light-glow-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white transition-all cursor-pointer transform hover:scale-[1.02]"
                       title="Download full printable A4 Field Diagnostic Report with chemical and organic spray schedules"
                     >
                       <FileDown className="w-4 h-4 stroke-[2.5]" />
@@ -863,9 +880,9 @@ export default function DiseaseDetection() {
                     <button
                       onClick={handleSaveToHistory}
                       disabled={scanHistorySaved}
-                      className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${scanHistorySaved
-                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 cursor-default'
-                          : 'bg-[#062010] border border-emerald-500/40 text-emerald-300 hover:bg-emerald-900/40'
+                      className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${scanHistorySaved
+                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-300 cursor-default'
+                          : 'bg-white border border-emerald-200 text-emerald-800 hover:bg-emerald-50 shadow-xs'
                         }`}
                     >
                       <CheckCircle2 className="w-4 h-4" />
@@ -874,16 +891,16 @@ export default function DiseaseDetection() {
 
                     <button
                       onClick={() => setCertificateModalOpen(true)}
-                      className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#072212] border border-emerald-500/30 text-emerald-300 hover:bg-emerald-900/60 hover:text-white transition-all"
+                      className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-white border border-emerald-200 text-emerald-800 hover:bg-emerald-50 transition-all shadow-xs cursor-pointer"
                     >
-                      <FileText className="w-4 h-4 text-emerald-400" />
+                      <FileText className="w-4 h-4 text-emerald-700" />
                       <span>View Official Certificate</span>
                     </button>
                   </div>
 
                   <button
                     onClick={() => navigate(isAdmin ? '/dashboard' : '/diseases')}
-                    className="flex items-center gap-1.5 text-xs font-semibold text-emerald-400 hover:text-emerald-300 cursor-pointer"
+                    className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-800 cursor-pointer"
                   >
                     <span>{isAdmin ? 'View in Dashboard' : 'View Disease Guide'}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -905,34 +922,34 @@ export default function DiseaseDetection() {
           <TreatmentCard disease={detectionResult} />
 
           {/* Post-Detection Diagnostic Feedback Block */}
-          <div className="glass-panel rounded-3xl p-6 sm:p-8 border border-emerald-500/30 bg-gradient-to-r from-[#04140a] via-[#082214] to-[#04140a] shadow-[0_0_40px_rgba(16,185,129,0.1)]">
+          <div className="light-glass-card rounded-3xl p-6 sm:p-8 bg-gradient-to-r from-white via-emerald-50/40 to-white">
             {feedbackSubmitted ? (
               <div className="text-center py-6 space-y-3 animate-fadeIn">
-                <div className="w-12 h-12 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-400 flex items-center justify-center mx-auto">
+                <div className="w-12 h-12 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-700 flex items-center justify-center mx-auto">
                   <CheckCircle2 className="w-6 h-6" />
                 </div>
-                <h3 className="text-xl font-bold text-white">Diagnostic Review Submitted!</h3>
-                <p className="text-xs text-gray-300 max-w-md mx-auto leading-relaxed">
-                  Thank you for reviewing the diagnosis for <span className="text-emerald-400 font-semibold">{detectionResult.name}</span>. Your grower feedback helps continuously train and calibrate our deep learning foliar models.
+                <h3 className="text-xl font-bold text-slate-900">Diagnostic Review Submitted!</h3>
+                <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
+                  Thank you for reviewing the diagnosis for <span className="text-emerald-700 font-semibold">{detectionResult.name}</span>. Your grower feedback helps continuously train and calibrate our deep learning foliar models.
                 </p>
               </div>
             ) : (
               <form onSubmit={handleSubmitDetectionFeedback} className="space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-emerald-500/15 pb-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-emerald-100 pb-4">
                   <div className="space-y-1">
-                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-400 uppercase tracking-wider">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 uppercase tracking-wider">
                       <MessageSquare className="w-3.5 h-3.5" /> Diagnostic Feedback &amp; Review
                     </div>
-                    <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+                    <h3 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
                       How accurate was this diagnosis for your crop?
                     </h3>
-                    <p className="text-xs text-gray-400">
-                      Rate this scan result for <span className="text-emerald-300 font-medium">{detectionResult.name}</span> ({detectionResult.confidence}% confidence).
+                    <p className="text-xs text-slate-600">
+                      Rate this scan result for <span className="text-emerald-700 font-medium">{detectionResult.name}</span> ({detectionResult.confidence}% confidence).
                     </p>
                   </div>
 
                   {/* Star Rating Input */}
-                  <div className="flex items-center gap-1.5 self-start sm:self-auto bg-black/40 px-3 py-2 rounded-2xl border border-emerald-500/30">
+                  <div className="flex items-center gap-1.5 self-start sm:self-auto bg-emerald-50/80 px-3 py-2 rounded-2xl border border-emerald-200">
                     {[1, 2, 3, 4, 5].map((star) => (
                       <button
                         type="button"
@@ -941,17 +958,17 @@ export default function DiseaseDetection() {
                         className="p-1 cursor-pointer transition-transform hover:scale-110"
                       >
                         <Star
-                          className={`w-6 h-6 ${feedbackRating >= star ? 'fill-amber-400 text-amber-400' : 'text-gray-600'}`}
+                          className={`w-6 h-6 ${feedbackRating >= star ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}`}
                         />
                       </button>
                     ))}
-                    <span className="text-xs font-bold text-amber-300 ml-1.5">{feedbackRating}.0</span>
+                    <span className="text-xs font-bold text-amber-600 ml-1.5">{feedbackRating}.0</span>
                   </div>
                 </div>
 
                 {feedbackError && (
-                  <div className="p-3 rounded-xl bg-red-950/60 border border-red-500/40 text-red-200 text-xs flex items-center gap-2">
-                    <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
+                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
                     <span>{feedbackError}</span>
                   </div>
                 )}
@@ -962,12 +979,12 @@ export default function DiseaseDetection() {
                     placeholder="Optional: Add a quick grower note or comment on symptoms observed..."
                     value={feedbackComment}
                     onChange={(e) => setFeedbackComment(e.target.value)}
-                    className="flex-1 w-full px-4 py-2.5 rounded-xl bg-[#031309] border border-emerald-500/30 text-white text-xs placeholder-gray-500 focus:outline-none focus:border-emerald-400"
+                    className="flex-1 w-full px-4 py-2.5 rounded-xl bg-emerald-50/50 border border-emerald-200 text-slate-900 text-xs placeholder-slate-400 focus:outline-none focus:bg-white focus:border-emerald-500"
                   />
                   <button
                     type="submit"
                     disabled={feedbackSubmitting}
-                    className="w-full sm:w-auto glow-btn px-6 py-2.5 rounded-xl font-bold text-xs text-black flex items-center justify-center gap-2 cursor-pointer shadow-[0_0_20px_rgba(34,197,94,0.3)] shrink-0"
+                    className="w-full sm:w-auto light-glow-btn px-6 py-2.5 rounded-xl font-bold text-xs text-white flex items-center justify-center gap-2 cursor-pointer shrink-0"
                   >
                     {feedbackSubmitting ? (
                       <span>Submitting...</span>
@@ -987,26 +1004,26 @@ export default function DiseaseDetection() {
 
       {/* Official Diagnostic Certificate Modal */}
       {certificateModalOpen && detectionResult && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fadeIn">
-          <div className="bg-[#05170d] border border-emerald-500/40 rounded-3xl max-w-2xl w-full p-6 sm:p-8 space-y-6 shadow-2xl relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-md animate-fadeIn">
+          <div className="bg-white border border-emerald-200 rounded-3xl max-w-2xl w-full p-6 sm:p-8 space-y-6 shadow-2xl relative">
             <button
               onClick={() => setCertificateModalOpen(false)}
-              className="absolute top-5 right-5 text-gray-400 hover:text-white p-1 rounded-xl bg-white/5"
+              className="absolute top-5 right-5 text-slate-400 hover:text-slate-800 p-1.5 rounded-xl bg-emerald-50 border border-emerald-200 cursor-pointer"
             >
               ✕
             </button>
 
             {/* Certificate Header */}
-            <div className="border-b border-emerald-500/20 pb-4 flex items-center justify-between">
+            <div className="border-b border-emerald-100 pb-4 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center text-emerald-400">
+                <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
                   <ShieldCheck className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-white uppercase tracking-wider">
+                  <h3 className="text-lg font-bold text-slate-900 uppercase tracking-wider">
                     Official Crop Diagnostic Certificate
                   </h3>
-                  <p className="text-xs text-emerald-400/80 font-mono">
+                  <p className="text-xs text-emerald-700 font-mono">
                     Certificate ID: AGRI-AI-DIAG-{Math.floor(100000 + Math.random() * 900000)} &bull; {new Date().toLocaleDateString()}
                   </p>
                 </div>
@@ -1015,38 +1032,38 @@ export default function DiseaseDetection() {
 
             {/* Certificate Body */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-              <div className="aspect-square rounded-2xl overflow-hidden bg-black border border-emerald-500/30">
+              <div className="aspect-square rounded-2xl overflow-hidden bg-slate-100 border border-emerald-200">
                 <img src={imagePreviewUrl} alt="Analyzed Crop" className="w-full h-full object-cover" />
               </div>
 
               <div className="sm:col-span-2 space-y-2">
-                <div className="p-3 rounded-xl bg-[#031309] border border-emerald-500/20">
-                  <div className="text-[10px] text-gray-400 uppercase font-mono">Identified Pathology</div>
-                  <div className="text-base font-bold text-white">{detectionResult.name}</div>
-                  <div className="text-xs italic text-emerald-300 font-mono">{detectionResult.scientificName}</div>
+                <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/80">
+                  <div className="text-[10px] text-slate-500 uppercase font-mono">Identified Pathology</div>
+                  <div className="text-base font-bold text-slate-900">{detectionResult.name}</div>
+                  <div className="text-xs italic text-emerald-700 font-mono">{detectionResult.scientificName}</div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
-                  <div className="p-2.5 rounded-xl bg-[#031309] border border-emerald-500/20">
-                    <div className="text-[10px] text-gray-400">AI Confidence:</div>
-                    <div className="font-bold text-emerald-300">{detectionResult.confidence}%</div>
+                  <div className="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80">
+                    <div className="text-[10px] text-slate-500">AI Confidence:</div>
+                    <div className="font-bold text-emerald-700">{detectionResult.confidence}%</div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-[#031309] border border-emerald-500/20">
-                    <div className="text-[10px] text-gray-400">Foliar Severity:</div>
-                    <div className="font-bold text-white">{detectionResult.severity}</div>
+                  <div className="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80">
+                    <div className="text-[10px] text-slate-500">Foliar Severity:</div>
+                    <div className="font-bold text-slate-900">{detectionResult.severity}</div>
                   </div>
                 </div>
 
-                <div className="p-2.5 rounded-xl bg-[#031309] border border-emerald-500/20">
-                  <div className="text-[10px] text-gray-400">Assigned Grower / Plot:</div>
-                  <div className="font-bold text-white">{user?.farmName || 'Verified Agricultural Plot A1'}</div>
+                <div className="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80">
+                  <div className="text-[10px] text-slate-500">Assigned Grower / Plot:</div>
+                  <div className="font-bold text-slate-900">{user?.farmName || 'Verified Agricultural Plot A1'}</div>
                 </div>
               </div>
             </div>
 
             {/* Prescribed Dosage Summary */}
-            <div className="p-3.5 rounded-xl bg-[#021006] border border-emerald-500/20 space-y-1.5 text-xs text-gray-300">
-              <div className="font-bold text-emerald-300">Certified Immediate Treatment:</div>
+            <div className="p-3.5 rounded-xl bg-emerald-50/75 border border-emerald-200 space-y-1.5 text-xs text-slate-700">
+              <div className="font-bold text-emerald-800">Certified Immediate Treatment:</div>
               <div>
                 <strong>Chemical Option:</strong> {detectionResult.chemicalTreatments?.[0]?.name || 'Consult Agronomy Guide'} ({detectionResult.chemicalTreatments?.[0]?.dosage || 'Follow standard label'})
               </div>
@@ -1056,8 +1073,8 @@ export default function DiseaseDetection() {
             </div>
 
             {/* Actions */}
-            <div className="flex items-center justify-between border-t border-emerald-500/20 pt-4">
-              <div className="flex items-center gap-1.5 text-[11px] text-emerald-400">
+            <div className="flex items-center justify-between border-t border-emerald-100 pt-4">
+              <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 font-medium">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>Verified by AgriAI Deep Vision v2.0</span>
               </div>
@@ -1065,14 +1082,14 @@ export default function DiseaseDetection() {
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => generateFieldReportPdf({ ...detectionResult, imagePreviewUrl, language }, { farmerName: user?.farmName || user?.name || 'Verified Onion Grower', language })}
-                  className="glow-btn px-4 py-2 rounded-xl text-xs font-bold text-black flex items-center gap-1.5"
+                  className="light-glow-btn px-4 py-2 rounded-xl text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer"
                 >
                   <FileDown className="w-3.5 h-3.5 stroke-[2.5]" />
                   <span>{t('downloadReport')}</span>
                 </button>
                 <button
                   onClick={() => window.print()}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 flex items-center gap-1.5"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 flex items-center gap-1.5 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Print Certificate</span>

@@ -1,7 +1,8 @@
-from fastapi import FastAPI, File, UploadFile, HTTPException, Query, Request, Depends, Header, BackgroundTasks
+from fastapi import FastAPI, File, UploadFile, HTTPException, Query, Request, Response, Cookie, Depends, Header, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from starlette.middleware.base import BaseHTTPMiddleware
 from pydantic import BaseModel, EmailStr
 import os
 import time
@@ -14,7 +15,7 @@ import shutil
 import base64
 import hmac
 import hashlib
-import random
+import secrets
 import errno
 import smtplib
 import email.utils
@@ -33,6 +34,27 @@ _backend_dir = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(_backend_dir, ".env"), override=True)
 load_dotenv(os.path.join(_backend_dir, "..", ".env"))
 
+from security import (
+    is_production_env,
+    get_jwt_secret,
+    validate_password_strength,
+    hash_password,
+    verify_password,
+    create_jwt_token,
+    verify_jwt_token,
+    revoke_token_jti,
+    enforce_rate_limit,
+    extract_client_ip,
+    log_security_event,
+    read_and_validate_image_upload,
+    safe_path_within_dir,
+    validate_safe_id,
+    validate_mongo_uri,
+    sanitize_text_field,
+    esc,
+)
+from backup_db import create_safe_backup
+
 # Reduce TensorFlow CPU startup overhead & log noise in server containers
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
 os.environ.setdefault("TF_ENABLE_ONEDNN_OPTS", "0")
@@ -43,32 +65,80 @@ FRONTEND_URL = (
     or (LIVE_FRONTEND_URL if os.getenv("RENDER") else "http://localhost:5173")
 ).strip().rstrip("/")
 _raw_origins = (os.getenv("ALLOWED_ORIGINS") or "").strip()
-_base_origins = [
+_dev_origins = [] if is_production_env() else [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
+]
+_base_origins = [
     LIVE_FRONTEND_URL,
     FRONTEND_URL,
+    "capacitor://localhost",
+    "https://localhost",
+    *_dev_origins,
 ]
 if _raw_origins:
-    _extra_origins = [o.strip().rstrip("/") for o in _raw_origins.split(",") if o.strip()]
+    _extra_origins = [o.strip().rstrip("/") for o in _raw_origins.split(",") if o.strip() and o.strip() != "*"]
     CORS_ORIGINS = list(dict.fromkeys(_extra_origins + _base_origins))
 else:
     CORS_ORIGINS = list(dict.fromkeys(_base_origins))
 
-app = FastAPI(
-    title="AgriAI Onion Disease Detection Backend API",
-    description="Deep learning neural network inference endpoints with JWT authentication and persistent storage.",
-    version="4.0.0"
+# In production, do NOT open arbitrary local/LAN HTTP origins via wildcard regex
+_CORS_ORIGIN_REGEX = (
+    r"^https://onion-disease-detector\.vercel\.app$"
+    if is_production_env()
+    else r"^(https://onion-disease-detector\.vercel\.app|(capacitor|ionic|https?)://localhost(:\d+)?|http://127\.0\.0\.1(:\d+)?|http://(10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?)$"
 )
 
-# Enable CORS for configured frontend origins, Vercel previews, local LAN dev, and Capacitor Android
+app = FastAPI(
+    title="AgriAI Onion Disease Detection Backend API",
+    description="Deep learning neural network inference endpoints with hardened JWT authentication and persistent storage.",
+    version="4.2.0",
+    docs_url=None if is_production_env() else "/docs",
+    redoc_url=None if is_production_env() else "/redoc",
+)
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    """Applies defensive HTTP security headers, optional HTTPS enforcement, and static upload protection."""
+
+    async def dispatch(self, request: Request, call_next):
+        if is_production_env() and os.getenv("ENFORCE_HTTPS_REDIRECT", "false").strip().lower() in ("1", "true", "yes"):
+            proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "").lower()
+            if proto == "http":
+                https_url = str(request.url).replace("http://", "https://", 1)
+                return RedirectResponse(url=https_url, status_code=308)
+
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()"
+        response.headers["X-XSS-Protection"] = "0"
+
+        if is_production_env():
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+
+        path = request.url.path or ""
+        if path.startswith("/uploads"):
+            response.headers["Content-Security-Policy"] = "default-src 'none'"
+            response.headers["Content-Disposition"] = "inline"
+        elif path.startswith(("/api/auth", "/api/admin", "/api/db", "/api/my-scans")):
+            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
+            response.headers["Pragma"] = "no-cache"
+
+        return response
+
+
+app.add_middleware(SecurityHeadersMiddleware)
+
+# Enable strict CORS for configured frontend origins and Capacitor mobile client
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
-    allow_origin_regex=r"^(https://onion-disease-detector(-[a-z0-9-]+)?\.vercel\.app|(capacitor|ionic|https?)://localhost(:\d+)?|http://127\.0\.0\.1(:\d+)?|http://(10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?)$",
-    allow_credentials=("*" not in CORS_ORIGINS),
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origin_regex=_CORS_ORIGIN_REGEX,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept", "X-Requested-With"],
 )
 
 # Directories & Storage (DATA_DIR allows mounting persistent disks e.g. /data on Render/Railway)
@@ -81,82 +151,117 @@ os.makedirs(DATA_DIR, exist_ok=True)
 os.makedirs(UPLOADS_DIR, exist_ok=True)
 os.makedirs(MODELS_DIR, exist_ok=True)
 
-# Mount /uploads to serve stored input images directly
+# Mount /uploads to serve stored input images directly (protected by nosniff & CSP headers)
 app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
 
 # ==========================================
-#  JWT AUTHENTICATION CONSTANTS & HELPERS
+#  JWT AUTHENTICATION HELPERS & RBAC GUARDS
 # ==========================================
-JWT_SECRET = os.getenv("JWT_SECRET") or "agriai_jwt_super_secret_key_2026_onion_disease_vision"
-JWT_ALGORITHM = "HS256"
-JWT_EXPIRATION_HOURS = 72
+def _extract_bearer_or_cookie_token(authorization: Optional[str], cookie_token: Optional[str]) -> Optional[str]:
+    if authorization and authorization.startswith("Bearer "):
+        candidate = authorization.split(" ", 1)[1].strip()
+        if candidate:
+            return candidate
+    if cookie_token and cookie_token.strip():
+        return cookie_token.strip()
+    return None
 
-def b64url_encode(data: bytes) -> str:
-    return base64.urlsafe_b64encode(data).decode('utf-8').rstrip('=')
 
-def b64url_decode(data: str) -> bytes:
-    padding = '=' * (-len(data) % 4)
-    return base64.urlsafe_b64decode(data + padding)
+def _set_auth_cookies(response: Response, request: Request, refresh_token: str, is_admin: bool = False) -> None:
+    is_https = is_production_env() or (request.headers.get("x-forwarded-proto") == "https") or (request.url.scheme == "https")
+    configured_samesite = (os.getenv("COOKIE_SAMESITE") or ("none" if is_https else "lax")).strip().lower()
+    if configured_samesite not in ("lax", "strict", "none"):
+        configured_samesite = "none" if is_https else "lax"
+    # SameSite=None requires Secure=True in modern browsers
+    if configured_samesite == "none" and not is_https:
+        configured_samesite = "lax"
+    max_age = (24 * 3600) if is_admin else (7 * 24 * 3600)
+    response.set_cookie(
+        key="agriai_refresh_token",
+        value=refresh_token,
+        max_age=max_age,
+        httponly=True,
+        secure=is_https,
+        samesite=configured_samesite,
+        path="/api/auth",
+    )
 
-def hash_password(password: str) -> str:
-    salt = os.getenv("PASSWORD_SALT") or "agriai_secure_foliar_salt"
-    return hashlib.sha256((password + salt).encode('utf-8')).hexdigest()
 
-def create_jwt_token(payload: dict) -> str:
-    header = {"alg": JWT_ALGORITHM, "typ": "JWT"}
-    payload_copy = payload.copy()
-    payload_copy["iat"] = int(time.time())
-    payload_copy["exp"] = int(time.time()) + (JWT_EXPIRATION_HOURS * 3600)
-    
-    header_b64 = b64url_encode(json.dumps(header, separators=(',', ':')).encode('utf-8'))
-    payload_b64 = b64url_encode(json.dumps(payload_copy, separators=(',', ':')).encode('utf-8'))
-    
-    signing_input = f"{header_b64}.{payload_b64}".encode('utf-8')
-    signature = hmac.new(JWT_SECRET.encode('utf-8'), signing_input, hashlib.sha256).digest()
-    sig_b64 = b64url_encode(signature)
-    return f"{header_b64}.{payload_b64}.{sig_b64}"
+def _clear_auth_cookies(response: Response, request: Request) -> None:
+    is_https = is_production_env() or (request.headers.get("x-forwarded-proto") == "https") or (request.url.scheme == "https")
+    configured_samesite = (os.getenv("COOKIE_SAMESITE") or ("none" if is_https else "lax")).strip().lower()
+    if configured_samesite == "none" and not is_https:
+        configured_samesite = "lax"
+    response.delete_cookie(
+        key="agriai_refresh_token",
+        path="/api/auth",
+        secure=is_https,
+        httponly=True,
+        samesite=configured_samesite,
+    )
 
-def verify_jwt_token(token: str) -> dict:
-    parts = token.split('.')
-    if len(parts) != 3:
-        raise HTTPException(status_code=401, detail="Invalid JWT token structure")
-    
-    header_b64, payload_b64, sig_b64 = parts
-    signing_input = f"{header_b64}.{payload_b64}".encode('utf-8')
-    expected_sig = b64url_encode(hmac.new(JWT_SECRET.encode('utf-8'), signing_input, hashlib.sha256).digest())
-    
-    if not hmac.compare_digest(sig_b64, expected_sig):
-        raise HTTPException(status_code=401, detail="Invalid JWT token signature")
-    
-    try:
-        payload = json.loads(b64url_decode(payload_b64).decode('utf-8'))
-    except Exception:
-        raise HTTPException(status_code=401, detail="Malformed JWT payload")
-        
-    if "exp" in payload and payload["exp"] < time.time():
-        raise HTTPException(status_code=401, detail="JWT token has expired. Please sign in again.")
-        
-    return payload
 
-def get_optional_user(authorization: Optional[str] = Header(None)):
-    if not authorization or not authorization.startswith("Bearer "):
+def get_optional_user(
+    authorization: Optional[str] = Header(None),
+    agriai_access_token: Optional[str] = Cookie(default=None),
+):
+    token = _extract_bearer_or_cookie_token(authorization, agriai_access_token)
+    if not token:
         return None
-    token = authorization.split(" ")[1].strip()
     try:
-        return verify_jwt_token(token)
+        return verify_jwt_token(token, expected_type="access")
     except Exception:
         return None
 
-def get_required_user(authorization: Optional[str] = Header(None)):
-    if not authorization or not authorization.startswith("Bearer "):
+
+def get_required_user(
+    request: Request,
+    authorization: Optional[str] = Header(None),
+    agriai_access_token: Optional[str] = Cookie(default=None),
+):
+    token = _extract_bearer_or_cookie_token(authorization, agriai_access_token)
+    if not token:
+        log_security_event(
+            event_type="UNAUTHORIZED_ACCESS",
+            severity="WARNING",
+            ip_address=extract_client_ip(request),
+            path=str(request.url.path),
+            outcome="missing_token",
+        )
         raise HTTPException(status_code=401, detail="Authorization Bearer token required")
-    token = authorization.split(" ")[1].strip()
-    return verify_jwt_token(token)
+    try:
+        return verify_jwt_token(token, expected_type="access")
+    except HTTPException as auth_err:
+        log_security_event(
+            event_type="UNAUTHORIZED_ACCESS",
+            severity="WARNING",
+            ip_address=extract_client_ip(request),
+            path=str(request.url.path),
+            outcome="invalid_token",
+            details={"reason": auth_err.detail},
+        )
+        raise
 
-def get_required_admin(authorization: Optional[str] = Header(None)):
-    user = get_required_user(authorization)
+
+def get_required_admin(
+    request: Request,
+    authorization: Optional[str] = Header(None),
+    agriai_access_token: Optional[str] = Cookie(default=None),
+):
+    user = get_required_user(request, authorization, agriai_access_token)
     role = (user.get("role") or "").lower()
-    if "admin" not in role:
+    email = (user.get("email") or "").strip().lower()
+    is_perm_admin = get_permanent_admin_by_email(email) is not None
+    if "admin" not in role or not is_perm_admin:
+        log_security_event(
+            event_type="UNAUTHORIZED_ADMIN_ACCESS",
+            severity="HIGH",
+            actor_email=email,
+            ip_address=extract_client_ip(request),
+            path=str(request.url.path),
+            outcome="forbidden",
+            details={"claimed_role": user.get("role")},
+        )
         raise HTTPException(status_code=403, detail="Forbidden: System Administrator access required.")
     return user
 
@@ -174,7 +279,8 @@ try:
         mongo_save_support_request, mongo_get_all_support_requests,
         mongo_update_support_request_status, mongo_delete_support_request,
         mongo_save_feedback, mongo_get_all_feedbacks, mongo_delete_feedback,
-        mongo_save_password_reset_otp, mongo_get_password_reset_otp, mongo_delete_password_reset_otp
+        mongo_save_password_reset_otp, mongo_get_password_reset_otp, mongo_delete_password_reset_otp,
+        mongo_get_security_events,
     )
     from admin_config import (
         verify_permanent_admin, get_permanent_admin_by_id, get_permanent_admin_by_email,
@@ -234,6 +340,11 @@ class GoogleAuthSchema(BaseModel):
     fullName: str
     authProvider: Optional[str] = "google"
     farmName: Optional[str] = ""
+    idToken: Optional[str] = None
+    credential: Optional[str] = None
+
+class RefreshTokenSchema(BaseModel):
+    refreshToken: Optional[str] = None
 
 class ForgotPasswordRequestSchema(BaseModel):
     email: str
@@ -582,7 +693,7 @@ def send_otp_email_with_status(recipient_email: str, otp_code: str) -> Tuple[boo
     </div>
 
     <p style="color:#cbd5e1;font-size:13px;line-height:1.6;margin:0 0 16px 0;">
-      A password reset request was initiated for your registered account: <strong style="color:#f8fafc;">{recipient_email}</strong>. Enter the verification code above to set a new password.
+      A password reset request was initiated for your registered account: <strong style="color:#f8fafc;">{esc(recipient_email)}</strong>. Enter the verification code above to set a new password.
     </p>
     <p style="color:#64748b;font-size:12px;line-height:1.5;margin:0 0 24px 0;">
       If you did not initiate this request, you can safely ignore this email — your account remains secure and no changes have been made.
@@ -603,7 +714,7 @@ def send_otp_email_with_status(recipient_email: str, otp_code: str) -> Tuple[boo
         html_body=html_body,
     )
     if not ok:
-        print(f"[OTP Service] {reason} Verification OTP for {recipient_email}: {otp_code}")
+        print(f"[OTP Service] Dispatch failed for {recipient_email}: {reason}")
     return ok, reason
 
 def send_otp_email(recipient_email: str, otp_code: str) -> bool:
@@ -624,6 +735,8 @@ def send_welcome_registration_email(recipient_email: str, full_name: str) -> boo
         f"Access your account anytime at: {FRONTEND_URL}\n\n"
         f"- AgriAI Onion Vision Diagnostics Team"
     )
+    safe_full_name = esc(full_name)
+    safe_recipient = esc(recipient_email)
     html_body = f"""<!DOCTYPE html>
 <html>
 <head>
@@ -642,13 +755,13 @@ def send_welcome_registration_email(recipient_email: str, full_name: str) -> boo
     <div style="background:rgba(15, 23, 42, 0.6);border:1.5px solid #10b981;border-radius:18px;padding:24px;margin-bottom:24px;text-align:center;">
       <p style="color:#34d399;font-size:18px;font-weight:700;margin:0 0 8px 0;">🎉 Registration Successful!</p>
       <p style="color:#cbd5e1;font-size:14px;line-height:1.6;margin:0;">
-        Hello <strong style="color:#ffffff;">{full_name}</strong>, you have registered to the website. Your grower account is now active.
+        Hello <strong style="color:#ffffff;">{safe_full_name}</strong>, you have registered to the website. Your grower account is now active.
       </p>
     </div>
 
     <div style="background:#0f172a;border-radius:14px;padding:18px 20px;margin-bottom:24px;border:1px solid #334155;">
       <p style="color:#94a3b8;font-size:12px;margin:0 0 10px 0;text-transform:uppercase;letter-spacing:1px;font-weight:600;">Account Details</p>
-      <p style="color:#cbd5e1;font-size:13px;margin:4px 0;"><strong>Registered Gmail:</strong> {recipient_email}</p>
+      <p style="color:#cbd5e1;font-size:13px;margin:4px 0;"><strong>Registered Gmail:</strong> {safe_recipient}</p>
       <p style="color:#cbd5e1;font-size:13px;margin:4px 0;"><strong>Account Type:</strong> Verified Onion Grower</p>
       <p style="color:#cbd5e1;font-size:13px;margin:4px 0;"><strong>Registration Time:</strong> {datetime.now().strftime("%B %d, %Y at %I:%M %p")}</p>
     </div>
@@ -710,13 +823,13 @@ def send_login_notification_email(recipient_email: str, full_name: str, login_ti
     <div style="background:rgba(15, 23, 42, 0.6);border:1.5px solid #3b82f6;border-radius:18px;padding:22px;margin-bottom:24px;">
       <p style="color:#93c5fd;font-size:16px;font-weight:700;margin:0 0 6px 0;">You have successfully logged in to the website</p>
       <p style="color:#cbd5e1;font-size:13px;line-height:1.6;margin:0;">
-        Hello <strong style="color:#ffffff;">{full_name}</strong>, you have successfully logged in to the AgriAI Onion Disease Detection website.
+        Hello <strong style="color:#ffffff;">{esc(full_name)}</strong>, you have successfully logged in to the AgriAI Onion Disease Detection website.
       </p>
     </div>
 
     <div style="background:#0f172a;border-radius:14px;padding:18px 20px;margin-bottom:24px;border:1px solid #334155;">
       <p style="color:#94a3b8;font-size:12px;margin:0 0 10px 0;text-transform:uppercase;letter-spacing:1px;font-weight:600;">Session Details</p>
-      <p style="color:#cbd5e1;font-size:13px;margin:4px 0;"><strong>Registered Account:</strong> {recipient_email}</p>
+      <p style="color:#cbd5e1;font-size:13px;margin:4px 0;"><strong>Registered Account:</strong> {esc(recipient_email)}</p>
       <p style="color:#cbd5e1;font-size:13px;margin:4px 0;"><strong>Login Timestamp:</strong> {login_time}</p>
       <p style="color:#cbd5e1;font-size:13px;margin:4px 0;"><strong>Status:</strong> Active / Registered User</p>
     </div>
@@ -782,11 +895,11 @@ def send_admin_login_report_email(admin_email: str, login_time: str) -> bool:
     for u in stats["recent_users"]:
         user_rows_html += f"""
             <tr style="border-bottom: 1px solid #1e293b;">
-              <td style="padding: 10px 8px; color: #f8fafc; font-weight: 500;">{u.get('full_name', 'Grower')}</td>
-              <td style="padding: 10px 8px; color: #38bdf8; font-family: monospace;">{u.get('email', '-')}</td>
-              <td style="padding: 10px 8px; color: #cbd5e1;">{u.get('farm_name', 'Foliar Farm')}</td>
-              <td style="padding: 10px 8px; color: #10b981; font-weight: 600;">{u.get('role', 'Grower')}</td>
-              <td style="padding: 10px 8px; color: #64748b; font-size: 11px;">{u.get('created_at', '-')}</td>
+              <td style="padding: 10px 8px; color: #f8fafc; font-weight: 500;">{esc(u.get('full_name', 'Grower'))}</td>
+              <td style="padding: 10px 8px; color: #38bdf8; font-family: monospace;">{esc(u.get('email', '-'))}</td>
+              <td style="padding: 10px 8px; color: #cbd5e1;">{esc(u.get('farm_name', 'Foliar Farm'))}</td>
+              <td style="padding: 10px 8px; color: #10b981; font-weight: 600;">{esc(u.get('role', 'Grower'))}</td>
+              <td style="padding: 10px 8px; color: #64748b; font-size: 11px;">{esc(u.get('created_at', '-'))}</td>
             </tr>
             """
 
@@ -898,12 +1011,12 @@ def send_support_request_admin_notification(req_dict: dict) -> bool:
     or engineering support inquiry is submitted from the About & Contact page.
     """
     admin_email = get_admin_email()
-    full_name = req_dict.get("full_name", "Farmer / Grower")
-    sender_email = req_dict.get("email", "Not provided")
-    phone = req_dict.get("phone", "Not provided") or "Not provided"
-    acreage = req_dict.get("farm_acreage", "Not provided") or "Not provided"
-    message_text = req_dict.get("message", "No message content")
-    created_at = req_dict.get("created_at", datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+    full_name = esc(req_dict.get("full_name", "Farmer / Grower"))
+    sender_email = esc(req_dict.get("email", "Not provided"))
+    phone = esc(req_dict.get("phone", "Not provided") or "Not provided")
+    acreage = esc(req_dict.get("farm_acreage", "Not provided") or "Not provided")
+    message_text = esc(req_dict.get("message", "No message content"))
+    created_at = esc(req_dict.get("created_at", datetime.now().strftime("%Y-%m-%d %H:%M:%S")))
 
     subject = f"🌱 [AgriAI Support] New Agronomy Request from {full_name}"
     plain_text = (
@@ -1004,11 +1117,11 @@ def send_feedback_admin_notification(fb_dict: dict) -> bool:
     Dispatches an email alert to the administrator when a user submits a review or feedback.
     """
     admin_email = get_admin_email()
-    user_name = fb_dict.get("user_name", "Grower")
-    user_email = fb_dict.get("user_email") or "Not provided"
-    rating = fb_dict.get("rating", 5)
-    comment = fb_dict.get("comment", "")
-    role_or_farm = fb_dict.get("role_or_farm") or "Verified Grower"
+    user_name = esc(fb_dict.get("user_name", "Grower"))
+    user_email = esc(fb_dict.get("user_email") or "Not provided")
+    rating = int(fb_dict.get("rating", 5))
+    comment = esc(fb_dict.get("comment", ""))
+    role_or_farm = esc(fb_dict.get("role_or_farm") or "Verified Grower")
     source = fb_dict.get("source", "home_page")
     source_label = "Foliar Scan Diagnostic" if source == "detection_result" else "Home Page Community Review"
     created_at = fb_dict.get("created_at", datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
@@ -1655,177 +1768,85 @@ def read_root(request: Request):
     db_stat = get_db_status()
     is_mongo = db_stat["connected"]
 
-    # If accessed directly from a web browser, return a rich live HTML Backend Dashboard
+    # Do NOT expose individual user scan rows, emails, or image URLs on public root route
     accept_header = request.headers.get("accept", "")
     if "text/html" in accept_header:
-        if is_mongo:
-            scans = mongo_get_all_scans() or []
-            user_count = mongo_count_users()
-        else:
-            scans = []
-            user_count = 0
-
-        mongo_err = db_stat.get("last_error") or ""
-        if "TLSV1_ALERT_INTERNAL_ERROR" in mongo_err:
-            mongo_hint = "Atlas TLS Rejected (Whitelist 0.0.0.0/0 &amp; Resume Cluster)"
-        elif mongo_err:
-            mongo_hint = "MongoDB Disconnected (Check MONGODB_URI &amp; Network)"
-        else:
-            mongo_hint = "MongoDB Disconnected"
-
-        mongo_badge = '<span style="padding:4px 10px;border-radius:12px;background:#064e3b;color:#34d399;font-size:11px;font-weight:bold;border:1px solid #059669;">● Direct MongoDB Connected</span>' if is_mongo else f'<span style="padding:4px 10px;border-radius:12px;background:#451a03;color:#fbbf24;font-size:11px;font-weight:bold;border:1px solid #d97706;">○ {mongo_hint}</span>'
-
-        rows_html = ""
-        if not scans:
-            rows_html = """
-            <tr>
-                <td colspan="7" style="text-align:center;padding:36px 16px;color:#9ca3af;font-size:13px;">
-                    No user scans logged yet. Upload an onion leaf photo on the website (<a href="{FRONTEND_URL}/detect" target="_blank" style="color:#34d399;font-weight:bold;">{FRONTEND_URL}/detect</a>) to record real-time diagnostics.
-                </td>
-            </tr>
-            """
-        for s in scans:
-            sev = s.get("severity", "Moderate")
-            sev_badge = f'<span style="padding:3px 8px;border-radius:12px;font-size:11px;font-weight:bold;background:#1e3a24;color:#4ade80;">{sev}</span>'
-            if sev == "Severe":
-                sev_badge = f'<span style="padding:3px 8px;border-radius:12px;font-size:11px;font-weight:bold;background:#451a1a;color:#f87171;">{sev}</span>'
-            elif sev == "High":
-                sev_badge = f'<span style="padding:3px 8px;border-radius:12px;font-size:11px;font-weight:bold;background:#382711;color:#fbbf24;">{sev}</span>'
-
-            img_url = s.get("image_url") or s.get("image") or ""
-            img_tag = f'<img src="{img_url}" style="width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid #16532e;" onerror="this.onerror=null;this.style.display=\'none\'" />'
-
-            rows_html += f"""
-            <tr style="border-bottom:1px solid #143522;">
-                <td style="padding:12px 10px;">{img_tag}</td>
-                <td style="padding:12px 10px;font-family:monospace;color:#34d399;font-weight:bold;">{s.get("id")}</td>
-                <td style="padding:12px 10px;color:#f3f4f6;font-weight:bold;">{s.get("disease_name") or s.get("diseaseName")}<br><span style="font-size:11px;color:#9ca3af;font-style:italic;">{s.get("scientific_name") or s.get("scientificName") or ""}</span></td>
-                <td style="padding:12px 10px;color:#34d399;font-weight:bold;font-family:monospace;">{s.get("confidence")}%</td>
-                <td style="padding:12px 10px;">{sev_badge}</td>
-                <td style="padding:12px 10px;color:#9ca3af;font-size:12px;">{s.get("created_at") or s.get("timestamp")}</td>
-                <td style="padding:12px 10px;"><a href="{img_url}" target="_blank" style="color:#6ee7b7;text-decoration:none;font-size:12px;border:1px solid #166534;padding:4px 8px;border-radius:6px;background:#062615;">View Image &rarr;</a></td>
-            </tr>
-            """
-
-        html_content = f"""
-        <!DOCTYPE html>
-        <html lang="en">
-        <head>
-            <meta charset="UTF-8">
-            <title>AgriAI - Backend Pathology Database</title>
-            <style>
-                body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #020c06; color: #e5e7eb; margin: 0; padding: 30px; }}
-                .container {{ max-width: 1100px; margin: 0 auto; }}
-                .card {{ background: #061e12; border: 1px solid #166534; border-radius: 16px; padding: 24px; margin-bottom: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }}
-                .header {{ display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #144426; padding-bottom: 16px; margin-bottom: 20px; }}
-                .stats-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }}
-                .stat-box {{ background: #03130a; border: 1px solid #16532e; border-radius: 12px; padding: 18px; }}
-                .stat-val {{ font-size: 26px; font-weight: 900; color: #34d399; font-family: monospace; }}
-                .stat-lbl {{ font-size: 12px; color: #9ca3af; text-transform: uppercase; font-weight: bold; letter-spacing: 0.5px; margin-top: 4px; }}
-                table {{ width: 100%; border-collapse: collapse; text-align: left; }}
-                th {{ padding: 10px; color: #9ca3af; font-size: 11px; text-transform: uppercase; border-bottom: 1px solid #144426; font-family: monospace; }}
-                .btn {{ display: inline-block; padding: 8px 16px; background: #10b981; color: #021308; font-weight: bold; text-decoration: none; border-radius: 8px; font-size: 13px; }}
-                .btn-secondary {{ display: inline-block; padding: 8px 16px; background: #082917; color: #6ee7b7; border: 1px solid #166534; font-weight: bold; text-decoration: none; border-radius: 8px; font-size: 13px; }}
-            </style>
-        </head>
-        <body>
-            <div class="container">
-                <div class="card">
-                    <div class="header">
-                        <div>
-                            <div style="display:flex;gap:8px;margin-bottom:6px;">
-                                <span style="display:inline-block;padding:2px 10px;border-radius:12px;background:#052e16;color:#34d399;font-size:11px;font-weight:bold;border:1px solid #166534;">● BACKEND SERVER LIVE</span>
-                                {mongo_badge}
-                            </div>
-                            <h1 style="margin:0;font-size:26px;color:#fff;">AgriAI Onion Pathology Backend & Database</h1>
-                            <p style="margin:4px 0 0;color:#9ca3af;font-size:13px;">FastAPI + CNN Vision + JWT Auth + Direct MongoDB Persistence Engine</p>
-                        </div>
-                        <div style="display:flex;gap:10px;">
-                            <a href="{FRONTEND_URL}" class="btn" target="_blank">Open Web App &rarr;</a>
-                            <a href="/docs" class="btn-secondary" target="_blank">Interactive API Docs</a>
-                        </div>
-                    </div>
-
-                    <div class="stats-grid">
-                        <div class="stat-box">
-                            <div class="stat-val">{len(scans)}</div>
-                            <div class="stat-lbl">Stored User Scans</div>
-                        </div>
-                        <div class="stat-box">
-                            <div class="stat-val">{user_count}</div>
-                            <div class="stat-lbl">JWT Registered Users</div>
-                        </div>
-                        <div class="stat-box">
-                            <div class="stat-val">{val_acc}%</div>
-                            <div class="stat-lbl">Model Benchmark Accuracy</div>
-                        </div>
-                        <div class="stat-box">
-                            <div class="stat-val" style="font-size:18px;">{'MongoDB Direct Active' if is_mongo else 'MongoDB Disconnected'}</div>
-                            <div class="stat-lbl">Database: {'MongoDB (' + str(db_stat["database"]) + ')' if is_mongo else 'MongoDB Disconnected (Check Atlas IP 0.0.0.0/0 / URI)'}</div>
-                        </div>
-                    </div>
-
-                    <h3 style="color:#fff;margin:20px 0 12px;font-size:17px;">Live Stored Scan Records in Database</h3>
-                    <div style="overflow-x:auto;">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Image</th>
-                                    <th>Scan ID</th>
-                                    <th>Disease Pathology</th>
-                                    <th>Accuracy</th>
-                                    <th>Severity</th>
-                                    <th>Logged At</th>
-                                    <th>Action</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {rows_html}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </body>
-        </html>
-        """
+        mongo_badge = '<span style="padding:4px 10px;border-radius:12px;background:#064e3b;color:#34d399;font-size:11px;font-weight:bold;border:1px solid #059669;">&#9679; Database Connected</span>' if is_mongo else '<span style="padding:4px 10px;border-radius:12px;background:#451a03;color:#fbbf24;font-size:11px;font-weight:bold;border:1px solid #d97706;">&#9675; Database Reconnecting</span>'
+        safe_frontend = esc(FRONTEND_URL)
+        html_content = f"""<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>AgriAI Backend Service</title></head>
+<body style="font-family:system-ui,sans-serif;background:#020c06;color:#e5e7eb;padding:36px;">
+  <div style="max-width:720px;margin:0 auto;background:#061e12;border:1px solid #166534;border-radius:16px;padding:24px;">
+    <div style="margin-bottom:10px;">{mongo_badge}</div>
+    <h1 style="margin:0 0 8px 0;color:#fff;">AgriAI Onion Pathology API</h1>
+    <p style="color:#9ca3af;font-size:14px;">Service online. User scans and administrative diagnostics require authenticated JWT clearance.</p>
+    <p style="margin-top:18px;"><a href="{safe_frontend}" style="display:inline-block;padding:10px 18px;background:#10b981;color:#021308;font-weight:bold;text-decoration:none;border-radius:8px;">Open AgriAI Web App &rarr;</a></p>
+  </div>
+</body>
+</html>"""
         return HTMLResponse(content=html_content, status_code=200)
 
-    # Return standard JSON for API consumers
     return {
         "service": "AgriAI Onion Disease Classifier API",
         "status": "online",
         "model_loaded": model is not None,
         "model_type": arch,
         "validation_accuracy": f"{val_acc}%",
-        "total_scans": len(scans) if 'scans' in locals() else "Active in Database",
-        "dataset_samples": meta.get('total_images') if meta else 4502,
         "jwt_auth_enabled": True,
-        "storage": "MongoDB Direct + /uploads",
-        "mongodb": db_stat,
-        "version": "4.1.0"
+        "mongodb_connected": is_mongo,
+        "version": "4.2.0"
     }
 
 @app.get("/api/db/status")
-def database_status():
-    """Returns real-time connection status, collection metrics, and configuration for MongoDB."""
+def database_status(admin: dict = Depends(get_required_admin)):
+    """Protected admin endpoint returning real-time MongoDB status and metrics."""
     return get_db_status()
 
 @app.post("/api/db/connect")
-def connect_database(payload: MongoConnectSchema):
-    """Dynamically connects to MongoDB URI (Atlas or Local) and updates .env."""
-    new_uri = payload.uri.strip()
-    if not new_uri:
-        raise HTTPException(status_code=400, detail="MongoDB URI cannot be empty.")
-    
+def connect_database(payload: MongoConnectSchema, request: Request, admin: dict = Depends(get_required_admin)):
+    """Protected admin endpoint: dynamically connects to MongoDB URI and safely updates MONGODB_URI in .env."""
+    new_uri = validate_mongo_uri(payload.uri)
+    safe_db_name = sanitize_text_field(payload.dbName or "agriai_db", 64) or "agriai_db"
+
     success = init_mongo(new_uri)
     if success:
         env_path = os.path.join(BASE_DIR, ".env")
         try:
+            # Safely preserve existing secrets in .env while updating only MONGODB_URI / MONGODB_DB_NAME
+            existing_lines = []
+            if os.path.exists(env_path):
+                with open(env_path, "r", encoding="utf-8") as f:
+                    existing_lines = f.readlines()
+            updated_lines = []
+            saw_uri = False
+            saw_db = False
+            for line in existing_lines:
+                if line.startswith("MONGODB_URI="):
+                    updated_lines.append(f"MONGODB_URI={new_uri}\n")
+                    saw_uri = True
+                elif line.startswith("MONGODB_DB_NAME="):
+                    updated_lines.append(f"MONGODB_DB_NAME={safe_db_name}\n")
+                    saw_db = True
+                else:
+                    updated_lines.append(line)
+            if not saw_uri:
+                updated_lines.append(f"MONGODB_URI={new_uri}\n")
+            if not saw_db:
+                updated_lines.append(f"MONGODB_DB_NAME={safe_db_name}\n")
             with open(env_path, "w", encoding="utf-8") as f:
-                f.write(f"MONGODB_URI={new_uri}\nMONGODB_DB_NAME={payload.dbName or 'agriai_db'}\n")
+                f.writelines(updated_lines)
         except Exception:
             pass
+        log_security_event(
+            event_type="ADMIN_ACTION",
+            severity="INFO",
+            actor_email=admin.get("email"),
+            ip_address=extract_client_ip(request),
+            path="/api/db/connect",
+            outcome="success",
+            details={"action": "db_reconnect", "dbName": safe_db_name},
+        )
         return {
             "success": True,
             "message": "Connected to MongoDB successfully!",
@@ -1834,7 +1855,7 @@ def connect_database(payload: MongoConnectSchema):
     else:
         raise HTTPException(
             status_code=400,
-            detail="Could not establish connection to MongoDB with the provided URI. Please verify network access, authentication credentials, and database address."
+            detail="Could not establish connection to MongoDB with the provided URI."
         )
 
 @app.get("/api/health")
@@ -1885,18 +1906,65 @@ def _normalize_user_row(user_row: dict, default_role: str = "Verified Gmail Grow
 # ==========================================
 #  JWT AUTHENTICATION ENDPOINTS
 # ==========================================
+def _verify_google_id_token_if_present(id_token: Optional[str], expected_email: str) -> Tuple[bool, Optional[str]]:
+    """
+    Verifies a Google Identity Services ID token via Google's tokeninfo endpoint when provided
+    (or enforces GOOGLE_CLIENT_ID audience check when configured).
+    Returns (verified_via_google, error_detail).
+    """
+    google_client_id = (os.getenv("GOOGLE_CLIENT_ID") or "").strip()
+    require_token = os.getenv("REQUIRE_GOOGLE_ID_TOKEN", "false").strip().lower() in ("1", "true", "yes")
+    token_str = (id_token or "").strip()
+
+    if not token_str:
+        if require_token or google_client_id:
+            return False, "Google Sign-In requires a verified Google ID token."
+        return False, None
+
+    try:
+        resp = requests.get(
+            "https://oauth2.googleapis.com/tokeninfo",
+            params={"id_token": token_str},
+            timeout=8,
+        )
+        if resp.status_code != 200:
+            return False, "Invalid or expired Google ID token."
+        info = resp.json()
+        token_email = (info.get("email") or "").strip().lower()
+        email_verified = str(info.get("email_verified", "")).lower() == "true"
+        if not email_verified or token_email != expected_email:
+            return False, "Google token email does not match or is unverified."
+        if google_client_id and info.get("aud") != google_client_id:
+            return False, "Google ID token audience mismatch."
+        return True, None
+    except Exception:
+        return False, "Unable to verify Google ID token right now."
+
+
+def _hash_otp_code(otp_code: str) -> str:
+    secret = get_jwt_secret()
+    return hmac.new(secret.encode("utf-8"), otp_code.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
 @app.post("/api/auth/register")
-def register_user(data: RegisterSchema, background_tasks: BackgroundTasks):
+def register_user(data: RegisterSchema, request: Request, response: Response, background_tasks: BackgroundTasks):
     clean_email = (data.email or "").strip().lower()
-    clean_name = (data.fullName or "").strip()
+    enforce_rate_limit(request, "register", limit=5, window_seconds=600, identity=clean_email or None)
+
+    clean_name = sanitize_text_field(data.fullName, 120)
     if len(clean_name) < 2:
         raise HTTPException(status_code=400, detail="Please enter your full name (minimum 2 characters).")
 
-    if not clean_email.endswith("@gmail.com"):
+    if not clean_email.endswith("@gmail.com") or len(clean_email) > 254:
         raise HTTPException(status_code=400, detail="Authentication requires a valid Gmail account (@gmail.com).")
 
-    if not data.password or len(data.password) < 6:
-        raise HTTPException(status_code=400, detail="Password must be at least 6 characters long.")
+    # Never allow registering an account using the administrator email
+    if get_permanent_admin_by_email(clean_email) is not None:
+        raise HTTPException(status_code=403, detail="This email address is reserved and cannot be registered publicly.")
+
+    pwd_ok, pwd_err = validate_password_strength(data.password, clean_email)
+    if not pwd_ok:
+        raise HTTPException(status_code=400, detail=pwd_err)
 
     require_mongo_db()
     existing_user = mongo_find_user_by_email(clean_email)
@@ -1911,9 +1979,12 @@ def register_user(data: RegisterSchema, background_tasks: BackgroundTasks):
     user_id = f"usr_jwt_{uuid.uuid4().hex[:8]}"
     pwd_hash = hash_password(data.password)
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    farm_name = (data.farmName or "").strip() or "Grower Farm"
-    acreage = (data.acreage or "").strip() or "1 Acre"
-    region = (data.region or "").strip() or "Onion Cultivation Sector"
+    farm_name = sanitize_text_field(data.farmName, 120) or "Grower Farm"
+    acreage = sanitize_text_field(data.acreage, 60) or "1 Acre"
+    region = sanitize_text_field(data.region, 120) or "Onion Cultivation Sector"
+
+    # Server-enforced role; client input cannot escalate privileges
+    enforced_role = "Verified Gmail Grower"
 
     create_status = mongo_create_user({
         "id": user_id,
@@ -1923,7 +1994,7 @@ def register_user(data: RegisterSchema, background_tasks: BackgroundTasks):
         "farm_name": farm_name,
         "acreage": acreage,
         "region": region,
-        "role": "Verified Gmail Grower",
+        "role": enforced_role,
         "auth_provider": "gmail_password",
         "created_at": now_str
     })
@@ -1939,9 +2010,20 @@ def register_user(data: RegisterSchema, background_tasks: BackgroundTasks):
         "email": clean_email,
         "fullName": clean_name,
         "farmName": farm_name,
-        "role": "Verified Gmail Grower"
+        "role": enforced_role
     }
-    token = create_jwt_token(jwt_claims)
+    token = create_jwt_token(jwt_claims, token_type="access")
+    refresh_token = create_jwt_token(jwt_claims, token_type="refresh")
+    _set_auth_cookies(response, request, refresh_token, is_admin=False)
+
+    log_security_event(
+        event_type="USER_REGISTERED",
+        severity="INFO",
+        actor_email=clean_email,
+        ip_address=extract_client_ip(request),
+        path="/api/auth/register",
+        outcome="success",
+    )
 
     user_info = {
         "id": user_id,
@@ -1950,16 +2032,17 @@ def register_user(data: RegisterSchema, background_tasks: BackgroundTasks):
         "farmName": farm_name,
         "acreage": acreage,
         "region": region,
-        "role": "Verified Gmail Grower",
+        "role": enforced_role,
         "authProvider": "gmail_password",
-        "token": token
     }
 
     return {"success": True, "token": token, "user": user_info}
 
 @app.post("/api/auth/login")
-def login_user(data: LoginSchema, background_tasks: BackgroundTasks):
+def login_user(data: LoginSchema, request: Request, response: Response, background_tasks: BackgroundTasks):
     clean_email = (data.email or "").strip().lower()
+    enforce_rate_limit(request, "login", limit=10, window_seconds=300, identity=clean_email or None)
+
     if not clean_email.endswith("@gmail.com"):
         raise HTTPException(status_code=400, detail="Authentication requires a valid Gmail account (@gmail.com).")
 
@@ -1967,7 +2050,15 @@ def login_user(data: LoginSchema, background_tasks: BackgroundTasks):
     raw_user = mongo_find_user_by_email(clean_email)
 
     if not raw_user:
-        raise HTTPException(status_code=404, detail=f"No account found for {clean_email}. Please register first.")
+        log_security_event(
+            event_type="LOGIN_FAILED",
+            severity="WARNING",
+            actor_email=clean_email,
+            ip_address=extract_client_ip(request),
+            path="/api/auth/login",
+            outcome="invalid_credentials",
+        )
+        raise HTTPException(status_code=401, detail="Invalid Gmail address or password.")
 
     user_row = _normalize_user_row(raw_user)
     stored_hash = user_row.get("password_hash")
@@ -1977,11 +2068,37 @@ def login_user(data: LoginSchema, background_tasks: BackgroundTasks):
             detail="This account uses Google Sign-In. Please click 'Continue with Google' or use Forgot Password to set a password."
         )
 
-    pwd_hash = hash_password(data.password)
-    if stored_hash != pwd_hash:
-        raise HTTPException(status_code=401, detail="Incorrect password for this Gmail account.")
+    is_valid, needs_rehash = verify_password(data.password, stored_hash)
+    if not is_valid:
+        log_security_event(
+            event_type="LOGIN_FAILED",
+            severity="WARNING",
+            actor_email=clean_email,
+            ip_address=extract_client_ip(request),
+            path="/api/auth/login",
+            outcome="wrong_password",
+        )
+        raise HTTPException(status_code=401, detail="Invalid Gmail address or password.")
 
-    record_user_login(user_row["id"], clean_email, user_row["full_name"], user_row["role"])
+    # Transparently upgrade legacy SHA-256 hashes to bcrypt on login
+    if needs_rehash:
+        try:
+            mongo_update_user_password(clean_email, hash_password(data.password))
+        except Exception:
+            pass
+
+    # Prevent normal user login route from granting admin role
+    safe_role = user_row["role"] if "admin" not in user_row["role"].lower() else "Verified Gmail Grower"
+
+    record_user_login(user_row["id"], clean_email, user_row["full_name"], safe_role)
+    log_security_event(
+        event_type="LOGIN_SUCCESS",
+        severity="INFO",
+        actor_email=clean_email,
+        ip_address=extract_client_ip(request),
+        path="/api/auth/login",
+        outcome="success",
+    )
 
     login_time = datetime.now().strftime("%B %d, %Y at %I:%M %p")
     background_tasks.add_task(send_login_notification_email, clean_email, user_row["full_name"], login_time)
@@ -1991,9 +2108,11 @@ def login_user(data: LoginSchema, background_tasks: BackgroundTasks):
         "email": user_row["email"],
         "fullName": user_row["full_name"],
         "farmName": user_row["farm_name"],
-        "role": user_row["role"]
+        "role": safe_role
     }
-    token = create_jwt_token(jwt_claims)
+    token = create_jwt_token(jwt_claims, token_type="access")
+    refresh_token = create_jwt_token(jwt_claims, token_type="refresh")
+    _set_auth_cookies(response, request, refresh_token, is_admin=False)
 
     user_info = {
         "id": user_row["id"],
@@ -2002,29 +2121,73 @@ def login_user(data: LoginSchema, background_tasks: BackgroundTasks):
         "farmName": user_row["farm_name"],
         "acreage": user_row["acreage"],
         "region": user_row["region"],
-        "role": user_row["role"],
+        "role": safe_role,
         "authProvider": user_row["auth_provider"],
-        "token": token
     }
 
     return {"success": True, "token": token, "user": user_info}
 
 @app.post("/api/auth/google")
-def google_auth(data: GoogleAuthSchema, background_tasks: BackgroundTasks):
+def google_auth(data: GoogleAuthSchema, request: Request, response: Response, background_tasks: BackgroundTasks):
     clean_email = (data.email or "").strip().lower()
-    clean_name = (data.fullName or "").strip() or clean_email.split("@")[0]
-    if not clean_email.endswith("@gmail.com"):
+    enforce_rate_limit(request, "google_auth", limit=10, window_seconds=300, identity=clean_email or None)
+
+    clean_name = sanitize_text_field(data.fullName, 120) or clean_email.split("@")[0]
+    if not clean_email.endswith("@gmail.com") or len(clean_email) > 254:
         raise HTTPException(status_code=400, detail="Google Authentication requires a valid @gmail.com address.")
+
+    # Strictly block logging into administrator accounts via Google login endpoint
+    if get_permanent_admin_by_email(clean_email) is not None:
+        log_security_event(
+            event_type="UNAUTHORIZED_ADMIN_ACCESS",
+            severity="HIGH",
+            actor_email=clean_email,
+            ip_address=extract_client_ip(request),
+            path="/api/auth/google",
+            outcome="blocked_admin_via_google",
+        )
+        raise HTTPException(status_code=403, detail="Administrator accounts must sign in through the Admin Gateway.")
+
+    verified_google, google_err = _verify_google_id_token_if_present(data.credential or data.idToken, clean_email)
+    if google_err:
+        log_security_event(
+            event_type="LOGIN_FAILED",
+            severity="WARNING",
+            actor_email=clean_email,
+            ip_address=extract_client_ip(request),
+            path="/api/auth/google",
+            outcome="google_token_rejected",
+        )
+        raise HTTPException(status_code=401, detail=google_err)
 
     require_mongo_db()
     raw_user = mongo_find_user_by_email(clean_email)
     is_new_user = False
 
-    if not raw_user:
+    if raw_user:
+        existing_provider = (raw_user.get("auth_provider") or raw_user.get("authProvider") or "").lower()
+        existing_role = (raw_user.get("role") or "").lower()
+        if "admin" in existing_role:
+            raise HTTPException(status_code=403, detail="Administrator accounts cannot use Google quick login.")
+        # Prevent taking over a password-protected Gmail account without a verified Google ID token
+        if existing_provider != "google" and not verified_google:
+            log_security_event(
+                event_type="LOGIN_FAILED",
+                severity="HIGH",
+                actor_email=clean_email,
+                ip_address=extract_client_ip(request),
+                path="/api/auth/google",
+                outcome="blocked_password_account_takeover",
+            )
+            raise HTTPException(
+                status_code=403,
+                detail="This Gmail account is protected by a password. Please sign in with your password instead."
+            )
+    else:
         is_new_user = True
         user_id = f"usr_goog_{uuid.uuid4().hex[:8]}"
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        farm_name = (data.farmName or "").strip() or f"{clean_name.split(' ')[0]}'s Farm"
+        farm_name = sanitize_text_field(data.farmName, 120) or f"{clean_name.split(' ')[0]}'s Farm"
         raw_user = {
             "id": user_id,
             "full_name": clean_name,
@@ -2039,9 +2202,22 @@ def google_auth(data: GoogleAuthSchema, background_tasks: BackgroundTasks):
         }
 
     user_row = _normalize_user_row(raw_user, default_role="Verified Google Grower", default_provider="google")
-    if not mongo_save_user(user_row):
+    # Never let existing user escalate role
+    safe_role = "Verified Google Grower" if "admin" in user_row["role"].lower() else user_row["role"]
+    user_row["role"] = safe_role
+
+    if is_new_user and not mongo_save_user(user_row):
         raise HTTPException(status_code=503, detail="Failed to persist Google user profile in MongoDB.")
-    record_user_login(user_row["id"], clean_email, user_row["full_name"], user_row["role"])
+    record_user_login(user_row["id"], clean_email, user_row["full_name"], safe_role)
+    log_security_event(
+        event_type="LOGIN_SUCCESS",
+        severity="INFO",
+        actor_email=clean_email,
+        ip_address=extract_client_ip(request),
+        path="/api/auth/google",
+        outcome="success",
+        details={"oauth_verified": verified_google},
+    )
 
     if is_new_user:
         background_tasks.add_task(send_welcome_registration_email, clean_email, clean_name)
@@ -2054,9 +2230,11 @@ def google_auth(data: GoogleAuthSchema, background_tasks: BackgroundTasks):
         "email": user_row["email"],
         "fullName": user_row["full_name"],
         "farmName": user_row["farm_name"],
-        "role": user_row["role"]
+        "role": safe_role
     }
-    token = create_jwt_token(jwt_claims)
+    token = create_jwt_token(jwt_claims, token_type="access")
+    refresh_token = create_jwt_token(jwt_claims, token_type="refresh")
+    _set_auth_cookies(response, request, refresh_token, is_admin=False)
 
     user_info = {
         "id": user_row["id"],
@@ -2065,12 +2243,102 @@ def google_auth(data: GoogleAuthSchema, background_tasks: BackgroundTasks):
         "farmName": user_row["farm_name"],
         "acreage": user_row["acreage"],
         "region": user_row["region"],
-        "role": user_row["role"],
+        "role": safe_role,
         "authProvider": "google",
-        "token": token
     }
 
     return {"success": True, "token": token, "user": user_info}
+
+@app.post("/api/auth/refresh")
+def refresh_auth_session(
+    request: Request,
+    response: Response,
+    body: Optional[RefreshTokenSchema] = None,
+    agriai_refresh_token: Optional[str] = Cookie(default=None),
+):
+    """Refreshes a short-lived access JWT using the HttpOnly refresh cookie (with token rotation)."""
+    raw_refresh = agriai_refresh_token or (body.refreshToken if body else None)
+    if not raw_refresh:
+        raise HTTPException(status_code=401, detail="Refresh session missing. Please sign in again.")
+
+    payload = verify_jwt_token(raw_refresh, expected_type="refresh")
+    user_id = payload.get("sub")
+    old_jti = payload.get("jti")
+    if old_jti:
+        revoke_token_jti(str(old_jti), payload.get("exp"))
+
+    raw_user = get_permanent_admin_by_id(user_id)
+    is_admin = raw_user is not None
+    if not raw_user:
+        require_mongo_db()
+        raw_user = mongo_find_user_by_id(user_id)
+    if not raw_user:
+        _clear_auth_cookies(response, request)
+        raise HTTPException(status_code=401, detail="User account no longer exists.")
+
+    user_row = _normalize_user_row(raw_user)
+    jwt_claims = {
+        "sub": user_row["id"],
+        "email": user_row["email"],
+        "fullName": user_row["full_name"],
+        "farmName": user_row["farm_name"],
+        "role": user_row["role"],
+    }
+    new_access = create_jwt_token(jwt_claims, token_type="access")
+    new_refresh = create_jwt_token(jwt_claims, token_type="refresh")
+    _set_auth_cookies(response, request, new_refresh, is_admin=is_admin)
+
+    return {
+        "success": True,
+        "token": new_access,
+        "user": {
+            "id": user_row["id"],
+            "fullName": user_row["full_name"],
+            "email": user_row["email"],
+            "farmName": user_row["farm_name"],
+            "acreage": user_row["acreage"],
+            "region": user_row["region"],
+            "role": user_row["role"],
+            "authProvider": user_row["auth_provider"],
+        },
+    }
+
+@app.post("/api/auth/logout")
+def logout_session(
+    request: Request,
+    response: Response,
+    authorization: Optional[str] = Header(None),
+    agriai_refresh_token: Optional[str] = Cookie(default=None),
+):
+    """Revokes current access & refresh JWTs and clears the HttpOnly session cookie."""
+    actor_email = None
+    if authorization and authorization.startswith("Bearer "):
+        try:
+            payload = verify_jwt_token(authorization.split(" ", 1)[1].strip(), expected_type="access")
+            actor_email = payload.get("email")
+            if payload.get("jti"):
+                revoke_token_jti(str(payload["jti"]), payload.get("exp"))
+        except Exception:
+            pass
+    if agriai_refresh_token:
+        try:
+            r_payload = verify_jwt_token(agriai_refresh_token, expected_type="refresh")
+            actor_email = actor_email or r_payload.get("email")
+            if r_payload.get("jti"):
+                revoke_token_jti(str(r_payload["jti"]), r_payload.get("exp"))
+        except Exception:
+            pass
+
+    _clear_auth_cookies(response, request)
+    log_security_event(
+        event_type="LOGOUT",
+        severity="INFO",
+        actor_email=actor_email,
+        ip_address=extract_client_ip(request),
+        path="/api/auth/logout",
+        outcome="success",
+    )
+    return {"success": True, "message": "Signed out securely."}
 
 @app.get("/api/auth/me")
 def get_me(user_payload: dict = Depends(get_required_user)):
@@ -2105,16 +2373,25 @@ def get_me(user_payload: dict = Depends(get_required_user)):
 #  ADMIN AUTHENTICATION & MANAGEMENT ENDPOINTS
 # ==========================================
 @app.post("/api/auth/admin/login")
-def admin_login(data: AdminLoginSchema, background_tasks: BackgroundTasks):
+def admin_login(data: AdminLoginSchema, request: Request, response: Response, background_tasks: BackgroundTasks):
     clean_email = data.email.strip().lower()
+    enforce_rate_limit(request, "admin_login", limit=5, window_seconds=600, identity=clean_email or None)
     pwd = data.password.strip()
 
-    # STRICT: Administrator login can ONLY take credentials defined in admin.txt
+    # STRICT: Administrator login accepts ONLY configured permanent administrator credentials
     perm_admin = verify_permanent_admin(clean_email, pwd)
     if not perm_admin:
+        log_security_event(
+            event_type="ADMIN_LOGIN_FAILED",
+            severity="HIGH",
+            actor_email=clean_email,
+            ip_address=extract_client_ip(request),
+            path="/api/auth/admin/login",
+            outcome="denied",
+        )
         raise HTTPException(
             status_code=401,
-            detail="Access Denied: Invalid administrator credentials. Only authorized administrator credentials from admin.txt are permitted."
+            detail="Access Denied: Invalid administrator credentials."
         )
 
     user_row = {
@@ -2135,14 +2412,25 @@ def admin_login(data: AdminLoginSchema, background_tasks: BackgroundTasks):
         mongo_save_user(user_row)
         record_user_login(user_row["id"], clean_email, user_row["full_name"], "Administrator")
 
-    # Issue Admin JWT Token with role="Administrator"
+    log_security_event(
+        event_type="ADMIN_LOGIN_SUCCESS",
+        severity="INFO",
+        actor_email=clean_email,
+        ip_address=extract_client_ip(request),
+        path="/api/auth/admin/login",
+        outcome="success",
+    )
+
+    # Issue Admin JWT Access + Refresh Tokens
     jwt_claims = {
         "sub": user_row["id"],
         "email": user_row["email"],
         "fullName": user_row.get("full_name", "System Administrator"),
         "role": user_row.get("role", "Administrator")
     }
-    token = create_jwt_token(jwt_claims)
+    token = create_jwt_token(jwt_claims, token_type="access")
+    refresh_token = create_jwt_token(jwt_claims, token_type="refresh")
+    _set_auth_cookies(response, request, refresh_token, is_admin=True)
 
     admin_info = {
         "id": user_row["id"],
@@ -2150,11 +2438,9 @@ def admin_login(data: AdminLoginSchema, background_tasks: BackgroundTasks):
         "email": user_row["email"],
         "role": user_row.get("role", "Administrator"),
         "farmName": user_row.get("farm_name", "AgriAI Operations Center"),
-        "token": token
     }
 
     login_time = datetime.now().strftime("%B %d, %Y at %I:%M %p")
-    # Dispatch comprehensive administrator report with registered users & logged-in user counts
     background_tasks.add_task(send_admin_login_report_email, clean_email, login_time)
     background_tasks.add_task(send_login_notification_email, clean_email, user_row.get("full_name", "System Administrator"), login_time)
 
@@ -2164,36 +2450,41 @@ def admin_login(data: AdminLoginSchema, background_tasks: BackgroundTasks):
 #  FORGOT PASSWORD WITH GMAIL OTP VERIFICATION
 # ==========================================
 @app.post("/api/auth/forgot-password/request-otp")
-def request_password_reset_otp(data: ForgotPasswordRequestSchema):
+def request_password_reset_otp(data: ForgotPasswordRequestSchema, request: Request):
     clean_email = data.email.strip().lower()
+    enforce_rate_limit(request, "otp_request", limit=4, window_seconds=900, identity=clean_email or None)
+
     if not clean_email.endswith("@gmail.com"):
         raise HTTPException(status_code=400, detail="Password recovery requires a valid registered Gmail address (@gmail.com).")
 
     # 1. Verify that user exists (in Admin registry or MongoDB)
-    user_exists = False
-    user_name = "Grower"
-
-    # Check permanent admin
-    admin_profile = get_permanent_admin_by_email(clean_email)
-    if admin_profile:
-        user_exists = True
-        user_name = admin_profile.get("full_name", "System Administrator")
-
-    # Check MongoDB
+    user_exists = get_permanent_admin_by_email(clean_email) is not None
     if not user_exists:
         require_mongo_db()
-        m_user = mongo_find_user_by_email(clean_email)
-        if m_user:
+        if mongo_find_user_by_email(clean_email):
             user_exists = True
-            user_name = m_user.get("full_name") or m_user.get("fullName", "Grower")
 
     if not user_exists:
-        raise HTTPException(status_code=404, detail=f"No registered account found with Gmail: {clean_email}. Please check your spelling or register.")
+        # Generic response prevents registered-email enumeration attacks
+        log_security_event(
+            event_type="PASSWORD_RESET_REQUESTED",
+            severity="INFO",
+            actor_email=clean_email,
+            ip_address=extract_client_ip(request),
+            path="/api/auth/forgot-password/request-otp",
+            outcome="unknown_email_suppressed",
+        )
+        return {
+            "success": True,
+            "message": f"If {clean_email} is registered, a 6-digit verification code has been dispatched. Please check your Gmail inbox and spam folder.",
+            "email": clean_email,
+            "emailDispatched": True,
+        }
 
-    # 2. Generate 6-digit OTP & persist across restarts
-    otp_code = f"{random.randint(100000, 999999)}"
+    # 2. Generate CSPRNG 6-digit OTP & store hashed OTP (never plaintext in DB or logs)
+    otp_code = f"{secrets.randbelow(900000) + 100000}"
     _save_otp_record(clean_email, {
-        "otp": otp_code,
+        "otp_hash": _hash_otp_code(otp_code),
         "expires_at": time.time() + 600,  # 10 minutes
         "verified": False,
         "attempts": 0,
@@ -2202,26 +2493,34 @@ def request_password_reset_otp(data: ForgotPasswordRequestSchema):
 
     # 3. Dispatch to Gmail
     email_dispatched, smtp_error = send_otp_email_with_status(clean_email, otp_code)
-    print(f"[AgriAI Security] Password reset OTP for {clean_email} (Dispatched: {email_dispatched})")
+    log_security_event(
+        event_type="PASSWORD_RESET_REQUESTED",
+        severity="INFO",
+        actor_email=clean_email,
+        ip_address=extract_client_ip(request),
+        path="/api/auth/forgot-password/request-otp",
+        outcome="dispatched" if email_dispatched else "dispatch_failed",
+    )
 
     if email_dispatched:
         return {
             "success": True,
-            "message": f"A 6-digit verification code has been dispatched to {clean_email}. Please check your Gmail inbox and spam folder.",
+            "message": f"If {clean_email} is registered, a 6-digit verification code has been dispatched. Please check your Gmail inbox and spam folder.",
             "email": clean_email,
             "emailDispatched": True
         }
     else:
         _delete_otp_record(clean_email)
-        # Never leak OTP to the browser. Return exact safe SMTP/HTTPS failure reason.
+        # Never leak raw SMTP internals or OTP to browser
         raise HTTPException(
             status_code=500,
-            detail=f"Failed to dispatch verification email to your Gmail: {smtp_error or 'Ensure valid email relay credentials are configured on the backend server.'}"
+            detail="Unable to send verification email at the moment. Please verify email server configuration or try again later."
         )
 
 @app.post("/api/auth/forgot-password/verify-otp")
-def verify_password_reset_otp(data: ForgotPasswordVerifySchema):
+def verify_password_reset_otp(data: ForgotPasswordVerifySchema, request: Request):
     clean_email = data.email.strip().lower()
+    enforce_rate_limit(request, "otp_verify", limit=6, window_seconds=900, identity=clean_email or None)
     clean_otp = data.otp.strip()
 
     record = _get_otp_record(clean_email)
@@ -2235,17 +2534,30 @@ def verify_password_reset_otp(data: ForgotPasswordVerifySchema):
     record["attempts"] = record.get("attempts", 0) + 1
     if record["attempts"] > 5:
         _delete_otp_record(clean_email)
+        log_security_event(
+            event_type="OTP_BRUTEFORCE_BLOCKED",
+            severity="HIGH",
+            actor_email=clean_email,
+            ip_address=extract_client_ip(request),
+            path="/api/auth/forgot-password/verify-otp",
+            outcome="locked_out",
+        )
         raise HTTPException(status_code=429, detail="Too many invalid attempts. For account security, please request a new verification code.")
 
-    if record["otp"] != clean_otp:
+    stored_otp_hash = record.get("otp_hash") or (
+        _hash_otp_code(record["otp"]) if record.get("otp") else ""
+    )
+    candidate_hash = _hash_otp_code(clean_otp)
+    if not stored_otp_hash or not hmac.compare_digest(stored_otp_hash, candidate_hash):
         _save_otp_record(clean_email, record)
-        remaining = 5 - record["attempts"]
+        remaining = max(0, 5 - record["attempts"])
         raise HTTPException(status_code=400, detail=f"Incorrect verification code. {remaining} attempt(s) remaining.")
 
-    # Mark as verified and generate single-use reset token
-    reset_token = f"rst_{uuid.uuid4().hex}"
+    # Mark as verified and generate single-use cryptographic reset token
+    reset_token = f"rst_{secrets.token_urlsafe(32)}"
     record["verified"] = True
-    record["reset_token"] = reset_token
+    record["reset_token_hash"] = _hash_otp_code(reset_token)
+    record.pop("otp", None)
     _save_otp_record(clean_email, record)
 
     return {
@@ -2256,15 +2568,22 @@ def verify_password_reset_otp(data: ForgotPasswordVerifySchema):
     }
 
 @app.post("/api/auth/forgot-password/reset-password")
-def reset_user_password(data: ForgotPasswordResetSchema):
+def reset_user_password(data: ForgotPasswordResetSchema, request: Request):
     clean_email = data.email.strip().lower()
+    enforce_rate_limit(request, "password_reset", limit=5, window_seconds=900, identity=clean_email or None)
+
     clean_token = data.resetToken.strip()
     new_pwd = data.newPassword
-    if len(new_pwd) < 6:
-        raise HTTPException(status_code=400, detail="New password must be at least 6 characters long.")
+    pwd_ok, pwd_err = validate_password_strength(new_pwd, clean_email)
+    if not pwd_ok:
+        raise HTTPException(status_code=400, detail=pwd_err)
 
     record = _get_otp_record(clean_email)
-    if not record or not record.get("verified") or record.get("reset_token") != clean_token:
+    stored_rst_hash = (record or {}).get("reset_token_hash") or (
+        _hash_otp_code(record["reset_token"]) if (record and record.get("reset_token")) else ""
+    )
+    candidate_rst_hash = _hash_otp_code(clean_token)
+    if not record or not record.get("verified") or not stored_rst_hash or not hmac.compare_digest(stored_rst_hash, candidate_rst_hash):
         raise HTTPException(status_code=403, detail="Invalid or expired reset session. Please request a new verification code.")
 
     if time.time() > record["expires_at"]:
@@ -2273,7 +2592,7 @@ def reset_user_password(data: ForgotPasswordResetSchema):
 
     new_hash = hash_password(new_pwd)
 
-    # 1. Update Admin File if this is an administrator
+    # 1. Update Admin File (hashed!) if this is an administrator
     admin_profile = get_permanent_admin_by_email(clean_email)
     if admin_profile:
         update_admin_password_in_file(new_pwd)
@@ -2283,10 +2602,17 @@ def reset_user_password(data: ForgotPasswordResetSchema):
         # 2. Update user password directly in MongoDB
         require_mongo_db()
         if not mongo_update_user_password(clean_email, new_hash):
-            raise HTTPException(status_code=404, detail="User account not found in MongoDB.")
+            raise HTTPException(status_code=404, detail="User account not found.")
 
-    # Clear OTP record
     _delete_otp_record(clean_email)
+    log_security_event(
+        event_type="PASSWORD_RESET_SUCCESS",
+        severity="INFO",
+        actor_email=clean_email,
+        ip_address=extract_client_ip(request),
+        path="/api/auth/forgot-password/reset-password",
+        outcome="success",
+    )
 
     return {
         "success": True,
@@ -2294,7 +2620,7 @@ def reset_user_password(data: ForgotPasswordResetSchema):
     }
 
 @app.get("/api/admin/users")
-def get_all_registered_users(admin: dict = Depends(get_required_admin)):
+def get_all_registered_users(request: Request, admin: dict = Depends(get_required_admin)):
     """Protected admin endpoint to retrieve all registered growers and system users from MongoDB."""
     require_mongo_db()
     users_list = mongo_get_all_users() or []
@@ -2303,29 +2629,70 @@ def get_all_registered_users(admin: dict = Depends(get_required_admin)):
     for u in users_list:
         u["scanCount"] = scan_counts.get(u.get("email"), 0)
 
+    log_security_event(
+        event_type="ADMIN_ACTION",
+        severity="INFO",
+        actor_email=admin.get("email"),
+        ip_address=extract_client_ip(request),
+        path="/api/admin/users",
+        outcome="success",
+        details={"action": "list_users", "count": len(users_list)},
+    )
+
     return {
         "success": True,
         "total": len(users_list),
         "users": users_list
     }
 
+@app.get("/api/admin/security-events")
+def get_admin_security_events(
+    limit: int = Query(default=100, ge=1, le=500),
+    admin: dict = Depends(get_required_admin),
+):
+    """Protected admin endpoint: retrieves recent security audit events."""
+    require_mongo_db()
+    events = mongo_get_security_events(limit=limit)
+    return {"success": True, "total": len(events), "events": events}
+
+@app.post("/api/admin/backup")
+def trigger_admin_database_backup(request: Request, admin: dict = Depends(get_required_admin)):
+    """Protected admin endpoint: writes a sanitized JSON snapshot backup to DATA_DIR/backups/."""
+    require_mongo_db()
+    try:
+        res = create_safe_backup()
+        log_security_event(
+            event_type="ADMIN_ACTION",
+            severity="INFO",
+            actor_email=admin.get("email"),
+            ip_address=extract_client_ip(request),
+            path="/api/admin/backup",
+            outcome="success",
+            details={"filename": res.get("filename"), "counts": res.get("counts")},
+        )
+        return {"success": True, "backup": {"filename": res["filename"], "generatedAt": res["generated_at_utc"], "counts": res["counts"]}}
+    except Exception:
+        raise HTTPException(status_code=503, detail="Database backup could not be completed.")
+
 # ==========================================
 #  AGRONOMY & ENGINEERING SUPPORT INQUIRIES
 # ==========================================
 @app.post("/api/support/request")
-def submit_support_request(data: SupportRequestSchema, background_tasks: BackgroundTasks):
+def submit_support_request(data: SupportRequestSchema, request: Request, background_tasks: BackgroundTasks):
     """
     Public endpoint: receives inquiries from growers/researchers via the About & Contact page,
     stores them persistently in MongoDB, and triggers immediate admin email alerts.
     """
-    clean_name = data.fullName.strip()
-    clean_email = data.email.strip().lower()
-    clean_phone = (data.phone or "").strip()
-    clean_acreage = (data.farmAcreage or "").strip()
-    clean_msg = data.message.strip()
+    enforce_rate_limit(request, "support_request", limit=5, window_seconds=600)
 
-    if not clean_name or not clean_email or not clean_msg:
-        raise HTTPException(status_code=400, detail="Name, email, and inquiry message are required fields.")
+    clean_name = sanitize_text_field(data.fullName, 120)
+    clean_email = sanitize_text_field(data.email, 254).lower()
+    clean_phone = sanitize_text_field(data.phone, 40)
+    clean_acreage = sanitize_text_field(data.farmAcreage, 60)
+    clean_msg = sanitize_text_field(data.message, 3000)
+
+    if not clean_name or not clean_email or "@" not in clean_email or not clean_msg:
+        raise HTTPException(status_code=400, detail="Valid name, email, and inquiry message are required fields.")
 
     require_mongo_db()
     req_id = f"sup_{uuid.uuid4().hex[:10]}"
@@ -2345,7 +2712,6 @@ def submit_support_request(data: SupportRequestSchema, background_tasks: Backgro
     if not mongo_save_support_request(req_record):
         raise HTTPException(status_code=503, detail="Failed to record support inquiry in MongoDB.")
 
-    # Dispatch email notification to system admin in background
     background_tasks.add_task(send_support_request_admin_notification, req_record)
 
     return {
@@ -2356,10 +2722,7 @@ def submit_support_request(data: SupportRequestSchema, background_tasks: Backgro
 
 @app.get("/api/admin/support-requests")
 def get_admin_support_requests(admin: dict = Depends(get_required_admin)):
-    """
-    Protected admin endpoint: returns all submitted agronomic and technical support inquiries,
-    with breakdown counts (total, pending, resolved).
-    """
+    """Protected admin endpoint: returns all submitted agronomic and technical support inquiries."""
     require_mongo_db()
     requests_list = []
     m_reqs = mongo_get_all_support_requests() or []
@@ -2387,35 +2750,55 @@ def get_admin_support_requests(admin: dict = Depends(get_required_admin)):
     }
 
 @app.patch("/api/admin/support-requests/{req_id}/status")
-def update_support_request_status(req_id: str, data: UpdateSupportStatusSchema, admin: dict = Depends(get_required_admin)):
-    """
-    Protected admin endpoint: update status of a support inquiry (e.g. 'pending', 'resolved', 'in_progress').
-    """
+def update_support_request_status(req_id: str, data: UpdateSupportStatusSchema, request: Request, admin: dict = Depends(get_required_admin)):
+    """Protected admin endpoint: update status of a support inquiry."""
+    safe_req_id = validate_safe_id(req_id, "support request ID")
     new_status = data.status.strip().lower()
     if new_status not in ["pending", "resolved", "in_progress"]:
         raise HTTPException(status_code=400, detail="Invalid status. Must be pending, in_progress, or resolved.")
 
     require_mongo_db()
-    mongo_update_support_request_status(req_id, new_status)
+    if not mongo_update_support_request_status(safe_req_id, new_status):
+        raise HTTPException(status_code=404, detail="Support request not found.")
+
+    log_security_event(
+        event_type="ADMIN_ACTION",
+        severity="INFO",
+        actor_email=admin.get("email"),
+        ip_address=extract_client_ip(request),
+        path=f"/api/admin/support-requests/{safe_req_id}/status",
+        outcome="success",
+        details={"action": "update_support_status", "status": new_status},
+    )
 
     return {
         "success": True,
-        "id": req_id,
+        "id": safe_req_id,
         "status": new_status,
         "message": f"Support request status marked as {new_status}."
     }
 
 @app.delete("/api/admin/support-requests/{req_id}")
-def delete_support_request(req_id: str, admin: dict = Depends(get_required_admin)):
-    """
-    Protected admin endpoint: delete a support inquiry record.
-    """
+def delete_support_request(req_id: str, request: Request, admin: dict = Depends(get_required_admin)):
+    """Protected admin endpoint: delete a support inquiry record."""
+    safe_req_id = validate_safe_id(req_id, "support request ID")
     require_mongo_db()
-    mongo_delete_support_request(req_id)
+    if not mongo_delete_support_request(safe_req_id):
+        raise HTTPException(status_code=404, detail="Support request not found.")
+
+    log_security_event(
+        event_type="ADMIN_ACTION",
+        severity="INFO",
+        actor_email=admin.get("email"),
+        ip_address=extract_client_ip(request),
+        path=f"/api/admin/support-requests/{safe_req_id}",
+        outcome="success",
+        details={"action": "delete_support_request"},
+    )
 
     return {
         "success": True,
-        "id": req_id,
+        "id": safe_req_id,
         "message": "Support inquiry successfully removed."
     }
 
@@ -2423,13 +2806,12 @@ def delete_support_request(req_id: str, admin: dict = Depends(get_required_admin
 #  GROWER REVIEWS & FEEDBACK ENDPOINTS
 # ==========================================
 @app.post("/api/feedback")
-def submit_feedback(data: FeedbackCreateSchema, background_tasks: BackgroundTasks):
-    """
-    Public endpoint: receives grower ratings and reviews about AgriAI platform
-    and diagnostic accuracy (from Home page or post-detection block).
-    """
-    clean_name = data.userName.strip()
-    clean_comment = data.comment.strip()
+def submit_feedback(data: FeedbackCreateSchema, request: Request, background_tasks: BackgroundTasks):
+    """Public endpoint: receives grower ratings and reviews about AgriAI platform."""
+    enforce_rate_limit(request, "feedback", limit=6, window_seconds=600)
+
+    clean_name = sanitize_text_field(data.userName, 120)
+    clean_comment = sanitize_text_field(data.comment, 2000)
     rating_val = max(1, min(5, int(data.rating)))
 
     if not clean_name or not clean_comment:
@@ -2442,18 +2824,17 @@ def submit_feedback(data: FeedbackCreateSchema, background_tasks: BackgroundTask
     fb_record = {
         "id": fb_id,
         "user_name": clean_name,
-        "user_email": (data.userEmail or "").strip().lower(),
+        "user_email": sanitize_text_field(data.userEmail, 254).lower(),
         "rating": rating_val,
         "comment": clean_comment,
-        "role_or_farm": (data.roleOrFarm or "").strip() or "Verified Grower",
-        "source": data.source or "home_page",
+        "role_or_farm": sanitize_text_field(data.roleOrFarm, 120) or "Verified Grower",
+        "source": sanitize_text_field(data.source, 60) or "home_page",
         "created_at": created_at_str
     }
 
     if not mongo_save_feedback(fb_record):
         raise HTTPException(status_code=503, detail="Failed to record review in MongoDB.")
 
-    # Dispatch email notification to system admin in background
     background_tasks.add_task(send_feedback_admin_notification, fb_record)
 
     return {
@@ -2463,12 +2844,13 @@ def submit_feedback(data: FeedbackCreateSchema, background_tasks: BackgroundTask
     }
 
 @app.get("/api/feedback")
-def get_feedbacks():
+def get_feedbacks(user_payload: Optional[dict] = Depends(get_optional_user)):
     """
-    Public endpoint: retrieves all grower reviews with summary metrics
-    (average rating, total reviews, rating distribution) for display on Home page and Reviews section.
+    Retrieves grower reviews with summary metrics.
+    PII protection: userEmail is omitted from public responses and returned only to admins.
     """
     require_mongo_db()
+    is_admin_viewer = bool(user_payload and "admin" in (user_payload.get("role") or "").lower() and get_permanent_admin_by_email((user_payload.get("email") or "").strip().lower()))
     feedbacks_list = []
 
     m_fbs = mongo_get_all_feedbacks() or []
@@ -2476,16 +2858,18 @@ def get_feedbacks():
         fid = f.get("id") or ""
         if str(fid).startswith("fb_seed_"):
             continue
-        feedbacks_list.append({
+        item = {
             "id": fid,
             "userName": f.get("user_name") or f.get("userName", "Anonymous Grower"),
-            "userEmail": f.get("user_email") or f.get("userEmail", ""),
             "rating": int(f.get("rating", 5)),
             "comment": f.get("comment", ""),
             "roleOrFarm": f.get("role_or_farm") or f.get("roleOrFarm", "Grower"),
             "source": f.get("source", "home_page"),
             "createdAt": f.get("created_at") or f.get("createdAt", "")
-        })
+        }
+        if is_admin_viewer:
+            item["userEmail"] = f.get("user_email") or f.get("userEmail", "")
+        feedbacks_list.append(item)
 
     total = len(feedbacks_list)
     avg_rating = round(sum(f["rating"] for f in feedbacks_list) / total, 1) if total > 0 else 0.0
@@ -2505,16 +2889,26 @@ def get_feedbacks():
     }
 
 @app.delete("/api/admin/feedback/{feedback_id}")
-def delete_feedback(feedback_id: str, admin: dict = Depends(get_required_admin)):
-    """
-    Protected admin endpoint: delete a feedback or spam review.
-    """
+def delete_feedback(feedback_id: str, request: Request, admin: dict = Depends(get_required_admin)):
+    """Protected admin endpoint: delete a feedback or spam review."""
+    safe_fb_id = validate_safe_id(feedback_id, "feedback ID")
     require_mongo_db()
-    mongo_delete_feedback(feedback_id)
+    if not mongo_delete_feedback(safe_fb_id):
+        raise HTTPException(status_code=404, detail="Review not found.")
+
+    log_security_event(
+        event_type="ADMIN_ACTION",
+        severity="INFO",
+        actor_email=admin.get("email"),
+        ip_address=extract_client_ip(request),
+        path=f"/api/admin/feedback/{safe_fb_id}",
+        outcome="success",
+        details={"action": "delete_feedback"},
+    )
 
     return {
         "success": True,
-        "id": feedback_id,
+        "id": safe_fb_id,
         "message": "Review successfully deleted."
     }
 
@@ -2523,25 +2917,22 @@ def delete_feedback(feedback_id: str, admin: dict = Depends(get_required_admin))
 # ==========================================
 @app.post("/api/predict")
 async def predict_disease(
+    request: Request,
     image: UploadFile = File(...),
     location_tag: str = Query(default="Field Sector A"),
     user_payload: Optional[dict] = Depends(get_optional_user)
 ):
-    ctype = (image.content_type or "").lower()
-    ext_ok = (image.filename or "").lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".bmp"))
-    if not ctype.startswith("image/") and not ext_ok:
-        raise HTTPException(status_code=400, detail="Uploaded file must be a valid image (JPEG, PNG, WEBP).")
+    enforce_rate_limit(
+        request,
+        "predict",
+        limit=20,
+        window_seconds=300,
+        identity=user_payload.get("email") if user_payload else None,
+    )
+    safe_location_tag = sanitize_text_field(location_tag, 120) or "Field Sector A"
 
     start_time = time.time()
-    contents = await image.read()
-
-    try:
-        pil_img = Image.open(io.BytesIO(contents))
-        pil_img = ImageOps.exif_transpose(pil_img).convert("RGB")
-        if max(pil_img.size) > 1280:
-            pil_img.thumbnail((1280, 1280), Image.Resampling.LANCZOS)
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Failed to process image buffer: {str(e)}")
+    pil_img, safe_ext = await read_and_validate_image_upload(image, request)
 
     model, meta = get_or_load_model()
 
@@ -2598,12 +2989,8 @@ async def predict_disease(
 
     now = datetime.now()
     scan_id = f"SCN-{now.strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
-    original_ext = os.path.splitext(image.filename)[1].lower() if image.filename else ".jpg"
-    if original_ext not in [".jpg", ".jpeg", ".png", ".webp"]:
-        original_ext = ".jpg"
-
-    saved_filename = f"{scan_id.lower()}{original_ext}"
-    saved_filepath = os.path.join(UPLOADS_DIR, saved_filename)
+    saved_filename = f"{scan_id.lower()}{safe_ext}"
+    saved_filepath = safe_path_within_dir(UPLOADS_DIR, saved_filename)
 
     try:
         pil_img.save(saved_filepath, quality=92)
@@ -2694,7 +3081,7 @@ async def predict_disease(
         "probabilities": probabilities,
         "inference_time_ms": max(45, inference_time),
         "source": diagnostic_source,
-        "location_tag": location_tag,
+        "location_tag": safe_location_tag,
         "user_id": u_id,
         "user_email": u_email,
         "created_at": created_at_str
@@ -2717,7 +3104,7 @@ async def predict_disease(
         "diagnosticBasis": f"Inferred via {diagnostic_source} from {foliar_stats['valid_foliage_pixels']} foliar pixels",
         "inferenceTimeMs": max(45, inference_time),
         "source": diagnostic_source,
-        "location": location_tag,
+        "location": safe_location_tag,
         "timestamp": created_at_str,
         "authenticatedUser": u_email,
         "isValidOnion": True,
@@ -2727,10 +3114,21 @@ async def predict_disease(
         "stored": True
     }
 
+def _is_verified_admin_payload(user_payload: dict) -> bool:
+    role = (user_payload.get("role") or "").lower()
+    email = (user_payload.get("email") or "").strip().lower()
+    return "admin" in role and get_permanent_admin_by_email(email) is not None
+
 @app.get("/api/scans")
-def get_all_scans(user_payload: Optional[dict] = Depends(get_optional_user)):
+def get_all_scans(user_payload: dict = Depends(get_required_user)):
+    """Protected: Administrators retrieve all scans; growers retrieve only their own scans."""
     require_mongo_db()
-    return mongo_get_all_scans() or []
+    if _is_verified_admin_payload(user_payload):
+        return mongo_get_all_scans() or []
+    return mongo_get_scans_by_user(
+        user_id=user_payload.get("sub"),
+        user_email=user_payload.get("email"),
+    ) or []
 
 @app.get("/api/my-scans")
 def get_my_scans(user_payload: dict = Depends(get_required_user)):
@@ -2745,43 +3143,87 @@ def get_my_scans(user_payload: dict = Depends(get_required_user)):
     return {"success": True, "scans": scans}
 
 @app.get("/api/scans/{scan_id}")
-def get_single_scan(scan_id: str):
+def get_single_scan(scan_id: str, request: Request, user_payload: dict = Depends(get_required_user)):
+    """Protected with IDOR ownership enforcement."""
+    safe_scan_id = validate_safe_id(scan_id, "scan ID")
     require_mongo_db()
-    m_scan = mongo_get_single_scan(scan_id)
+    m_scan = mongo_get_single_scan(safe_scan_id)
     if not m_scan:
         raise HTTPException(status_code=404, detail="Scan not found")
+
+    if not _is_verified_admin_payload(user_payload):
+        owner_id = (m_scan.get("userId") or "").strip()
+        owner_email = (m_scan.get("userEmail") or "").strip().lower()
+        req_id = (user_payload.get("sub") or "").strip()
+        req_email = (user_payload.get("email") or "").strip().lower()
+        is_owner = (owner_id and owner_id == req_id) or (owner_email and owner_email == req_email)
+        if not is_owner:
+            log_security_event(
+                event_type="UNAUTHORIZED_IDOR_ATTEMPT",
+                severity="HIGH",
+                actor_email=req_email,
+                ip_address=extract_client_ip(request),
+                path=f"/api/scans/{safe_scan_id}",
+                outcome="forbidden",
+            )
+            raise HTTPException(status_code=403, detail="Forbidden: You can only view your own scan records.")
     return m_scan
 
 @app.delete("/api/scans/{scan_id}")
-def delete_scan(scan_id: str, user_payload: Optional[dict] = Depends(get_optional_user)):
+def delete_scan(scan_id: str, request: Request, user_payload: dict = Depends(get_required_user)):
+    """Protected with strict authentication, RBAC/ownership check, and path-traversal guard."""
+    safe_scan_id = validate_safe_id(scan_id, "scan ID")
     require_mongo_db()
-    if user_payload and "admin" not in (user_payload.get("role") or "").lower():
-        existing = mongo_get_single_scan(scan_id)
-        if not existing:
-            raise HTTPException(status_code=404, detail="Scan not found")
+
+    existing = mongo_get_single_scan(safe_scan_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Scan not found")
+
+    is_admin = _is_verified_admin_payload(user_payload)
+    if not is_admin:
         owner_id = (existing.get("userId") or "").strip()
         owner_email = (existing.get("userEmail") or "").strip().lower()
         req_id = (user_payload.get("sub") or "").strip()
         req_email = (user_payload.get("email") or "").strip().lower()
-        if (owner_id or owner_email) and owner_id != req_id and owner_email != req_email:
+        is_owner = (owner_id and owner_id == req_id) or (owner_email and owner_email == req_email)
+        if not is_owner:
+            log_security_event(
+                event_type="UNAUTHORIZED_IDOR_DELETE",
+                severity="HIGH",
+                actor_email=req_email,
+                ip_address=extract_client_ip(request),
+                path=f"/api/scans/{safe_scan_id}",
+                outcome="forbidden",
+            )
             raise HTTPException(status_code=403, detail="Forbidden: You can only delete your own scan records.")
 
-    target_file = mongo_delete_scan(scan_id)
+    target_file = mongo_delete_scan(safe_scan_id)
     if target_file is None:
         raise HTTPException(status_code=404, detail="Scan not found")
 
     if target_file:
-        file_path = os.path.join(UPLOADS_DIR, target_file)
-        if os.path.exists(file_path):
-            try:
+        try:
+            file_path = safe_path_within_dir(UPLOADS_DIR, target_file)
+            if os.path.exists(file_path):
                 os.remove(file_path)
-            except Exception as e:
-                print(f"Error removing file {file_path}: {e}")
+        except Exception as e:
+            print(f"Error removing file safely: {e}")
 
-    return {"status": "success", "message": f"Scan {scan_id} deleted"}
+    log_security_event(
+        event_type="ADMIN_ACTION" if is_admin else "SCAN_DELETED",
+        severity="INFO",
+        actor_email=user_payload.get("email"),
+        ip_address=extract_client_ip(request),
+        path=f"/api/scans/{safe_scan_id}",
+        outcome="success",
+        details={"scanId": safe_scan_id},
+    )
+
+    return {"status": "success", "message": f"Scan {safe_scan_id} deleted"}
 
 @app.get("/api/stats")
-def get_stats():
+def get_stats(admin: dict = Depends(get_required_admin)):
+    """Protected admin endpoint: returns global scan statistics across all growers."""
     require_mongo_db()
     m_stats = mongo_get_stats()
     if m_stats is None:

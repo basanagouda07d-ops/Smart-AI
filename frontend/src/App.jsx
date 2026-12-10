@@ -6,6 +6,7 @@ import { LanguageProvider } from './context/LanguageContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import RouteProgressBar from './components/RouteProgressBar';
+import { BotanicalAmbientBackdrop } from './components/MotionPrimitives';
 import Home from './pages/Home';
 import DiseaseDetection from './pages/DiseaseDetection';
 import Dashboard from './pages/Dashboard';
@@ -60,14 +61,20 @@ function AppContent() {
   const isAuthPage = location.pathname === '/login' ||
     location.pathname === '/register' ||
     location.pathname === '/admin/login' ||
+    location.pathname === '/admin-login' ||
     location.pathname === '/admin';
   const isDashboard = location.pathname === '/dashboard';
+  const isAdminRoute = isDashboard ||
+    location.pathname === '/admin/login' ||
+    location.pathname === '/admin-login' ||
+    location.pathname === '/admin';
+  const isHome = location.pathname === '/';
   const isCustomLayout = isAuthPage || isDashboard;
 
   // While authenticating session from stored JWT, render a subtle loader
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#030e07] flex items-center justify-center">
+      <div className={`min-h-screen flex items-center justify-center ${isAdminRoute ? 'bg-[#030e07]' : 'light-botanical-canvas'}`}>
         <div className="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
       </div>
     );
@@ -84,12 +91,23 @@ function AppContent() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-b from-[#0b3420] via-[#082919] to-[#062114] text-gray-100 font-sans relative selection:bg-emerald-500 selection:text-black">
+    <div
+      className={`min-h-screen flex flex-col font-sans relative ${
+        !isAdminRoute
+          ? 'light-botanical-canvas text-slate-900 selection:bg-emerald-600 selection:text-white'
+          : 'bg-gradient-to-b from-[#0b3420] via-[#082919] to-[#062114] text-gray-100 selection:bg-emerald-500 selection:text-black'
+      }`}
+    >
       <ScrollToTop />
       <RouteProgressBar />
 
+      {/* Subtle Mint-White botanical backdrop for inner user pages (Home & Auth render their own) */}
+      {!isAdminRoute && !isHome && !isAuthPage && (
+        <BotanicalAmbientBackdrop theme="light" variant="subtle" />
+      )}
+
       {/* Navigation Header - Custom pages (Auth & Admin Dashboard) use their own dedicated layout */}
-      {!isCustomLayout && <Navbar />}
+      {!isCustomLayout && <Navbar lightTheme={!isAdminRoute} />}
 
       {/* Main Routed Content with Cinematic Zoom & Slide Transition (Dribbble NicheTech Style) */}
       <main className="flex-grow flex flex-col relative overflow-x-hidden cinematic-transition-container">
@@ -131,7 +149,7 @@ function AppContent() {
       </main>
 
       {/* Persistent Footer */}
-      {!isCustomLayout && <Footer />}
+      {!isCustomLayout && <Footer lightTheme={!isAdminRoute} />}
     </div>
   );
 }

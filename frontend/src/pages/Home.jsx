@@ -51,6 +51,13 @@ export default function Home() {
     .map((id) => diseasesData.find((d) => d.id === id))
     .filter(Boolean);
 
+  const lightSeverityBadge = (sev) => {
+    if (sev === 'Severe') return 'bg-rose-50 text-rose-700 border-rose-200';
+    if (sev === 'High') return 'bg-amber-50 text-amber-700 border-amber-200';
+    if (sev === 'Healthy') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    return 'bg-slate-100 text-slate-700 border-slate-200';
+  };
+
   return (
     <div className="space-y-24 pb-20">
       {/* 1. Hero Section */}
@@ -58,18 +65,18 @@ export default function Home() {
 
       {/* 2. Direct Field Upload & Highlighted Disease Cards */}
       <RevealSection className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="relative rounded-3xl p-8 sm:p-12 overflow-hidden bg-gradient-to-r from-[#0a311e] via-[#104229] to-[#0a311e] border border-emerald-400/30 shadow-[0_0_50px_rgba(16,185,129,0.18)]">
-          <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-500/10 rounded-full blur-[100px] pointer-events-none" />
+        <div className="relative rounded-3xl p-8 sm:p-12 overflow-hidden bg-gradient-to-br from-white/95 via-[#f4fbf6]/95 to-[#e5f4ea]/95 border border-emerald-200/80 shadow-[0_20px_50px_rgba(16,185,129,0.09)]">
+          <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-200/35 rounded-full blur-[100px] pointer-events-none" />
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
             <div className="lg:col-span-7 space-y-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold uppercase tracking-wider">
-                <Sparkles className="w-3.5 h-3.5" /> Real-Time Deep Learning Pathology
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold uppercase tracking-wider">
+                <Sparkles className="w-3.5 h-3.5 text-emerald-600" /> Real-Time Deep Learning Pathology
               </div>
-              <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
+              <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
                 Upload Any Onion Foliage Image For Instant AI Detection
               </h2>
-              <p className="text-gray-300 text-base leading-relaxed">
+              <p className="text-slate-600 text-base leading-relaxed">
                 Take a direct smartphone photo or upload an image from your harvest. The system validates foliar chlorophyll, saves your image in the backend database, and computes exact pathogen probabilities.
               </p>
 
@@ -79,18 +86,18 @@ export default function Home() {
                   <StaggerCard
                     key={d.id}
                     onClick={() => navigate('/diseases', { state: { diseaseId: d.id } })}
-                    className="p-3.5 rounded-2xl bg-[#072617]/85 border border-emerald-400/25 hover:border-emerald-300/60 hover:shadow-[0_0_24px_rgba(16,185,129,0.22)] flex flex-col justify-between cursor-pointer transition-colors group"
+                    className="p-3.5 rounded-2xl bg-white/95 border border-emerald-200/75 hover:border-emerald-400 hover:shadow-[0_10px_24px_rgba(16,185,129,0.12)] flex flex-col justify-between cursor-pointer transition-all group"
                   >
                     <div>
-                      <span className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-md border uppercase tracking-wider ${d.severityColor}`}>
+                      <span className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-md border uppercase tracking-wider ${lightSeverityBadge(d.severity)}`}>
                         {d.severity}
                       </span>
-                      <h4 className="text-xs font-bold text-white mt-2 group-hover:text-emerald-300 transition-colors truncate">
+                      <h4 className="text-xs font-bold text-slate-900 mt-2 group-hover:text-emerald-700 transition-colors truncate">
                         {d.name}
                       </h4>
-                      <p className="text-[10px] text-gray-400 italic truncate mt-0.5">{d.scientificName}</p>
+                      <p className="text-[10px] text-slate-500 italic truncate mt-0.5">{d.scientificName}</p>
                     </div>
-                    <span className="text-[10px] text-emerald-300/80 mt-2 font-mono flex items-center justify-between">
+                    <span className="text-[10px] text-emerald-700 mt-2 font-mono font-semibold flex items-center justify-between">
                       <span>{d.defaultConfidence}%</span>
                       <ArrowRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
                     </span>
@@ -102,14 +109,14 @@ export default function Home() {
             <motion.div
               whileHover={{ y: -3 }}
               transition={{ duration: 0.25 }}
-              className="lg:col-span-5 flex flex-col items-center justify-center p-6 rounded-2xl bg-[#072617]/85 border border-emerald-400/30 text-center space-y-4"
+              className="lg:col-span-5 flex flex-col items-center justify-center p-6 rounded-2xl bg-white/95 border border-emerald-200/80 shadow-sm text-center space-y-4"
             >
-              <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shadow-[0_0_20px_rgba(34,197,94,0.3)] animate-float-slow">
+              <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shadow-sm animate-float-slow">
                 <Upload className="w-8 h-8 stroke-[2.2]" />
               </div>
               <div>
-                <h3 className="text-xl font-bold text-white">Ready to scan a field sample?</h3>
-                <p className="text-xs text-gray-400 mt-1 max-w-xs">
+                <h3 className="text-xl font-bold text-slate-900">Ready to scan a field sample?</h3>
+                <p className="text-xs text-slate-600 mt-1 max-w-xs">
                   Upload high-res JPG, PNG, or WEBP or use your device camera. Photos are securely stored and analyzed in milliseconds.
                 </p>
               </div>
@@ -117,7 +124,7 @@ export default function Home() {
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.97 }}
                 onClick={() => navigate('/detect')}
-                className="w-full glow-btn py-3 rounded-xl font-bold text-sm text-black flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full light-glow-btn py-3 rounded-xl font-bold text-sm text-white flex items-center justify-center gap-2 cursor-pointer"
               >
                 <span>Launch Disease Detection Lab</span>
                 <ArrowRight className="w-4 h-4 stroke-[2.5]" />
@@ -130,44 +137,44 @@ export default function Home() {
       {/* 3. How It Works (3 Steps) */}
       <RevealSection className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
         <div className="text-center space-y-3 max-w-2xl mx-auto">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-bold uppercase tracking-wider border border-emerald-500/20">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold uppercase tracking-wider border border-emerald-200">
             Intelligent Workflow
           </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+          <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
             From Foliage Photo to Actionable Cure in Seconds
           </h2>
-          <p className="text-gray-400 text-sm sm:text-base">
+          <p className="text-slate-600 text-sm sm:text-base">
             Engineered for allium agronomists and commercial onion farmers seeking instant disease mitigation.
           </p>
         </div>
 
         <StaggerGrid className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          <StaggerCard className="glass-panel glass-card-hover rounded-2xl p-7 relative group">
-            <div className="w-12 h-12 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-lg mb-5 group-hover:scale-110 transition-transform">
+          <StaggerCard className="light-glass-card light-glass-card-hover rounded-2xl p-7 relative group">
+            <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 font-bold text-lg mb-5 group-hover:scale-110 transition-transform">
               1
             </div>
-            <h3 className="text-xl font-bold text-white mb-2">Upload Field Photo</h3>
-            <p className="text-gray-400 text-sm leading-relaxed">
+            <h3 className="text-xl font-bold text-slate-900 mb-2">Upload Field Photo</h3>
+            <p className="text-slate-600 text-sm leading-relaxed">
               Snap a leaf close-up directly in the field using your smartphone or upload a batch of crop photographs.
             </p>
           </StaggerCard>
 
-          <StaggerCard className="glass-panel glass-card-hover rounded-2xl p-7 relative group">
-            <div className="w-12 h-12 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-lg mb-5 group-hover:scale-110 transition-transform">
+          <StaggerCard className="light-glass-card light-glass-card-hover rounded-2xl p-7 relative group">
+            <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 font-bold text-lg mb-5 group-hover:scale-110 transition-transform">
               2
             </div>
-            <h3 className="text-xl font-bold text-white mb-2">Neural Vision Analysis</h3>
-            <p className="text-gray-400 text-sm leading-relaxed">
+            <h3 className="text-xl font-bold text-slate-900 mb-2">Neural Vision Analysis</h3>
+            <p className="text-slate-600 text-sm leading-relaxed">
               Deep neural vision validates onion foliage, isolates lesions, and computes exact diagnostic probabilities.
             </p>
           </StaggerCard>
 
-          <StaggerCard className="glass-panel glass-card-hover rounded-2xl p-7 relative group">
-            <div className="w-12 h-12 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-lg mb-5 group-hover:scale-110 transition-transform">
+          <StaggerCard className="light-glass-card light-glass-card-hover rounded-2xl p-7 relative group">
+            <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 font-bold text-lg mb-5 group-hover:scale-110 transition-transform">
               3
             </div>
-            <h3 className="text-xl font-bold text-white mb-2">Targeted Treatment</h3>
-            <p className="text-gray-400 text-sm leading-relaxed">
+            <h3 className="text-xl font-bold text-slate-900 mb-2">Targeted Treatment</h3>
+            <p className="text-slate-600 text-sm leading-relaxed">
               Receive tailored fertilizer, manure, organic, and chemical prescriptions with simple agro-shop slip PDFs.
             </p>
           </StaggerCard>
@@ -177,10 +184,10 @@ export default function Home() {
       {/* 5. Frequently Asked Questions */}
       <RevealSection className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-bold uppercase tracking-wider border border-emerald-500/20">
-            <HelpCircle className="w-3.5 h-3.5" /> Support & Science
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold uppercase tracking-wider border border-emerald-200">
+            <HelpCircle className="w-3.5 h-3.5 text-emerald-600" /> Support & Science
           </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+          <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
             Frequently Asked Questions
           </h2>
         </div>
@@ -189,15 +196,15 @@ export default function Home() {
           {faqs.map((faq, idx) => (
             <div
               key={idx}
-              className="glass-panel rounded-2xl overflow-hidden border border-emerald-500/20 transition-colors"
+              className="light-glass-card rounded-2xl overflow-hidden transition-colors"
             >
               <button
                 onClick={() => setActiveFaq(activeFaq === idx ? null : idx)}
-                className="w-full p-5 text-left flex items-center justify-between text-white font-semibold text-sm sm:text-base hover:text-emerald-300 transition-colors cursor-pointer"
+                className="w-full p-5 text-left flex items-center justify-between text-slate-900 font-semibold text-sm sm:text-base hover:text-emerald-700 transition-colors cursor-pointer"
               >
                 <span>{faq.q}</span>
                 <ChevronDown
-                  className={`w-5 h-5 text-emerald-400 transition-transform duration-300 ${activeFaq === idx ? 'rotate-180 text-emerald-300' : ''
+                  className={`w-5 h-5 text-emerald-600 transition-transform duration-300 ${activeFaq === idx ? 'rotate-180 text-emerald-700' : ''
                     }`}
                 />
               </button>
@@ -210,7 +217,7 @@ export default function Home() {
                     transition={{ duration: 0.25 }}
                     className="overflow-hidden"
                   >
-                    <div className="px-5 pb-5 text-gray-300 text-xs sm:text-sm leading-relaxed border-t border-emerald-500/10 pt-3">
+                    <div className="px-5 pb-5 text-slate-600 text-xs sm:text-sm leading-relaxed border-t border-emerald-100 pt-3">
                       {faq.a}
                     </div>
                   </motion.div>
@@ -223,7 +230,7 @@ export default function Home() {
 
       {/* 6. Grower Community Feedback & Reviews Section */}
       <RevealSection>
-        <FeedbackSection />
+        <FeedbackSection lightTheme />
       </RevealSection>
 
     </div>

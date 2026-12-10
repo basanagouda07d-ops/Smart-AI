@@ -1,0 +1,37 @@
+AgriAI 4-Class Onion Disease Classification Report (Untouched Test Set)
+========================================================================
+
+                    precision    recall  f1-score   support
+
+      downy_mildew     0.8333    0.8333    0.8333         6
+           healthy     0.9831    1.0000    0.9915       408
+     purple_blotch     0.9920    0.9920    0.9920       125
+stemphylium_blight     1.0000    0.9688    0.9841       224
+
+          accuracy                         0.9882       763
+         macro avg     0.9521    0.9485    0.9502       763
+      weighted avg     0.9884    0.9882    0.9882       763
+
+Per-Class Accuracy (%):
+  - Downy Mildew (downy_mildew): 83.33%
+  - Healthy (healthy): 100.00%
+  - Purple Blotch (purple_blotch): 99.20%
+  - Stemphylium Blight (stemphylium_blight): 96.88%
+
+Confusion Matrix (rows=True, cols=Predicted):
+Classes: ['downy_mildew', 'healthy', 'purple_blotch', 'stemphylium_blight']
+[[  5   0   1   0]
+ [  0 408   0   0]
+ [  1   0 124   0]
+ [  0   7   0 217]]
+
+Misclassified Test Images (9/763):
+  - IMG_4067_jpg.rf.865548288f4b4ab8742a22a1b690733d.jpg | True: stemphylium_blight (28.68%) -> Pred: healthy (70.15%)
+  - 130_jpg.rf.08e051dd7ff0dae36ec08292d6ff74c7.jpg | True: stemphylium_blight (34.78%) -> Pred: healthy (62.68%)
+  - IMG_4067_jpg.rf.c8dd6c3f2d4325cf0d080cffcc96fe0c.jpg | True: stemphylium_blight (43.19%) -> Pred: healthy (55.53%)
+  - downy_mildew (23).jpg | True: downy_mildew (0.86%) -> Pred: purple_blotch (88.65%)
+  - IMG_6183_jpg.rf.fa416f3e0372bcd96d8a5ac12f4fe593.jpg | True: stemphylium_blight (45.08%) -> Pred: healthy (51.69%)
+  - IMG_6183_jpg.rf.0402d951d727697cf5f0f310d114c030.jpg | True: stemphylium_blight (12.26%) -> Pred: healthy (85.29%)
+  - IMG_0257_jpg.rf.10ae0c25c957c7ad3a70afc4c1c0423c.jpg | True: stemphylium_blight (45.19%) -> Pred: healthy (53.37%)
+  - purple blotch (10).jpg | True: purple_blotch (0.44%) -> Pred: downy_mildew (95.93%)
+  - dr_13_5947.jpg | True: stemphylium_blight (38.14%) -> Pred: healthy (59.9%)

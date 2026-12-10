@@ -1,0 +1,7 @@
+{
+  "last_epoch": 300,
+  "stage": "Phase2_FineTune",
+  "best_val_acc": 0.9901599287986755,
+  "best_val_loss": 0.1691804826259613,
+  "best_epoch": 217
+}

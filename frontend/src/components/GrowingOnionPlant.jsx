@@ -6,7 +6,8 @@ import React, { useState, useEffect } from 'react';
  * to full vegetative maturity with subterranean root expansion, bulb swelling,
  * tubular leaf unfurling, and continuous wind sway motion.
  */
-export default function GrowingOnionPlant({ className = '' }) {
+export default function GrowingOnionPlant({ className = '', variant = 'dark' }) {
+  const isLight = variant === 'light';
   const [cycleTime, setCycleTime] = useState(0);
 
   // Growth stage tracker (loops every 12 seconds)
@@ -28,7 +29,7 @@ export default function GrowingOnionPlant({ className = '' }) {
   };
 
   return (
-    <div className={`relative w-full h-full select-none overflow-hidden bg-[#05150c] ${className}`}>
+    <div className={`relative w-full h-full select-none overflow-hidden ${isLight ? 'bg-[#eef7f1]' : 'bg-[#05150c]'} ${className}`}>
       {/* Dynamic Keyframe Styles for Organic Growth & Sway */}
       <style>{`
         @keyframes onionSeedlingGrowth {
@@ -217,35 +218,35 @@ export default function GrowingOnionPlant({ className = '' }) {
         xmlns="http://www.w3.org/2000/svg"
       >
         <defs>
-          {/* Deep Agriculture Sky/Atmosphere Gradient */}
+          {/* Agriculture Sky/Atmosphere Gradient */}
           <radialGradient id="skyAtmosphere" cx="55%" cy="30%" r="65%">
-            <stop offset="0%" stopColor="#0d351b" stopOpacity="0.85" />
-            <stop offset="45%" stopColor="#072212" stopOpacity="0.95" />
-            <stop offset="100%" stopColor="#030f07" stopOpacity="1" />
+            <stop offset="0%" stopColor={isLight ? '#fafdfb' : '#0d351b'} stopOpacity={isLight ? '0.96' : '0.85'} />
+            <stop offset="45%" stopColor={isLight ? '#ebf7ef' : '#072212'} stopOpacity="0.96" />
+            <stop offset="100%" stopColor={isLight ? '#d8efe0' : '#030f07'} stopOpacity="1" />
           </radialGradient>
 
           {/* Sunbeam / Growth Light */}
           <radialGradient id="growthSunbeam" cx="55%" cy="10%" r="50%">
-            <stop offset="0%" stopColor="#4ade80" stopOpacity="0.18" />
-            <stop offset="50%" stopColor="#22c55e" stopOpacity="0.06" />
+            <stop offset="0%" stopColor={isLight ? '#86efac' : '#4ade80'} stopOpacity={isLight ? '0.28' : '0.18'} />
+            <stop offset="50%" stopColor="#22c55e" stopOpacity={isLight ? '0.09' : '0.06'} />
             <stop offset="100%" stopColor="#10b981" stopOpacity="0" />
           </radialGradient>
 
           {/* Subterranean Loam / Soil Cross-Section Gradient */}
           <linearGradient id="soilCrossSection" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#0a2613" stopOpacity="0.95" />
-            <stop offset="25%" stopColor="#061a0d" stopOpacity="0.98" />
-            <stop offset="70%" stopColor="#030e06" stopOpacity="1" />
-            <stop offset="100%" stopColor="#020804" stopOpacity="1" />
+            <stop offset="0%" stopColor={isLight ? '#784e2d' : '#0a2613'} stopOpacity="0.96" />
+            <stop offset="25%" stopColor={isLight ? '#613c21' : '#061a0d'} stopOpacity="0.98" />
+            <stop offset="70%" stopColor={isLight ? '#4b2d17' : '#030e06'} stopOpacity="1" />
+            <stop offset="100%" stopColor={isLight ? '#382010' : '#020804'} stopOpacity="1" />
           </linearGradient>
 
           {/* Soil Top Crust Highlight */}
           <linearGradient id="soilCrust" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#072010" />
-            <stop offset="30%" stopColor="#11401f" />
-            <stop offset="55%" stopColor="#175228" />
-            <stop offset="75%" stopColor="#103d1d" />
-            <stop offset="100%" stopColor="#061c0e" />
+            <stop offset="0%" stopColor={isLight ? '#8d5f39' : '#072010'} />
+            <stop offset="30%" stopColor={isLight ? '#9c6b42' : '#11401f'} />
+            <stop offset="55%" stopColor={isLight ? '#a67449' : '#175228'} />
+            <stop offset="75%" stopColor={isLight ? '#8c5e38' : '#103d1d'} />
+            <stop offset="100%" stopColor={isLight ? '#724929' : '#061c0e'} />
           </linearGradient>
 
           {/* Onion Bulb Outer Tunic (Red/Crimson-Violet & Golden Amber Tones) */}
@@ -629,24 +630,24 @@ export default function GrowingOnionPlant({ className = '' }) {
           {/* Subtle Stage & Botanical Info at Top Left */}
           <g transform="translate(18, 22)">
             {/* Live Indicator Dot */}
-            <circle cx="6" cy="6" r="3.5" fill="#22c55e" className="animate-pulse" />
-            <circle cx="6" cy="6" r="6" stroke="#4ade80" strokeWidth="0.8" strokeOpacity="0.5" fill="none" />
-            <text x="18" y="9" fill="#86efac" fontSize="9.5" fontWeight="700" letterSpacing="0.8px" fontFamily="monospace">
-              PLANT SIM: ALLIUM CEPA
+            <circle cx="6" cy="6" r="3.5" fill="#16a34a" className="animate-pulse" />
+            <circle cx="6" cy="6" r="6" stroke={isLight ? '#16a34a' : '#4ade80'} strokeWidth="0.8" strokeOpacity="0.5" fill="none" />
+            <text x="18" y="9" fill={isLight ? '#14532d' : '#86efac'} fontSize="9.5" fontWeight="700" letterSpacing="0.8px" fontFamily="monospace">
+              PLANT: HEALTHY (ALLIUM CEPA)
             </text>
-            <text x="18" y="21" fill="#4ade80" fontSize="8" fontWeight="600" opacity="0.8" letterSpacing="0.5px" fontFamily="monospace">
+            <text x="18" y="21" fill={isLight ? '#15803d' : '#4ade80'} fontSize="8" fontWeight="600" opacity="0.9" letterSpacing="0.5px" fontFamily="monospace">
               STATUS: {getStageLabel().toUpperCase()}
             </text>
           </g>
 
           {/* Soil Depth Metric Indicator at Bottom Left */}
           <g transform="translate(18, 335)">
-            <line x1="0" y1="0" x2="35" y2="0" stroke="#10b981" strokeWidth="1" strokeOpacity="0.6" />
-            <text x="40" y="3.5" fill="#34d399" fontSize="8" fontWeight="600" opacity="0.75" fontFamily="monospace">
+            <line x1="0" y1="0" x2="35" y2="0" stroke={isLight ? '#fef3c7' : '#10b981'} strokeWidth="1" strokeOpacity="0.7" />
+            <text x="40" y="3.5" fill={isLight ? '#fef3c7' : '#34d399'} fontSize="8" fontWeight="600" opacity="0.85" fontFamily="monospace">
               SOIL HORIZON: 0 cm
             </text>
-            <line x1="0" y1="65" x2="30" y2="65" stroke="#10b981" strokeWidth="0.8" strokeOpacity="0.4" strokeDasharray="2 3" />
-            <text x="36" y="68.5" fill="#10b981" fontSize="7.5" fontWeight="500" opacity="0.6" fontFamily="monospace">
+            <line x1="0" y1="65" x2="30" y2="65" stroke={isLight ? '#fde68a' : '#10b981'} strokeWidth="0.8" strokeOpacity="0.5" strokeDasharray="2 3" />
+            <text x="36" y="68.5" fill={isLight ? '#fde68a' : '#10b981'} fontSize="7.5" fontWeight="500" opacity="0.75" fontFamily="monospace">
               ROOT DEPTH: -25 cm
             </text>
           </g>

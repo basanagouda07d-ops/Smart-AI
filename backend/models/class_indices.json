@@ -1,28 +1,31 @@
 {
-  "architecture": "AgriAI MobileNetV2-CNN (6 Onion Pathology Classes, 224x224)",
+  "architecture": "AgriAI MobileNetV2-CNN (4 Onion Pathology Classes, 224x224)",
   "classes": [
-    "early_blight",
+    "downy_mildew",
     "healthy",
-    "iris_yellow_virus",
     "purple_blotch",
-    "stemphylium_blight",
-    "virosis"
+    "stemphylium_blight"
   ],
+  "display_names": {
+    "downy_mildew": "Downy Mildew",
+    "healthy": "Healthy",
+    "purple_blotch": "Purple Blotch",
+    "stemphylium_blight": "Stemphylium Blight"
+  },
   "class_to_idx": {
-    "early_blight": 0,
+    "downy_mildew": 0,
     "healthy": 1,
-    "iris_yellow_virus": 2,
-    "purple_blotch": 3,
-    "stemphylium_blight": 4,
-    "virosis": 5
+    "purple_blotch": 2,
+    "stemphylium_blight": 3
   },
   "img_size": [
     224,
     224
   ],
-  "val_accuracy": 91.41,
-  "val_loss": 0.3526,
-  "test_accuracy": 94.75,
-  "total_images": 7984,
-  "trained_at": "2026-12-01 18:38:21"
+  "val_accuracy": 99.02,
+  "val_loss": 0.1692,
+  "test_accuracy": 98.82,
+  "macro_f1": 95.02,
+  "total_images": 5422,
+  "trained_at": "2026-12-10 15:21:52"
 }

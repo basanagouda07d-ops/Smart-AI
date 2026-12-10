@@ -1,0 +1,17 @@
+AgriAI 4-Class Onion Disease CNN - Final Training Summary
+========================================================================
+Total Epochs Completed:    300
+Best Epoch Number:         217
+Best Training Accuracy:    100.00%
+Best Validation Accuracy:  99.02%
+Final Test Accuracy:       98.82%
+Macro Precision / Recall / F1: 95.21% / 94.85% / 95.02%
+Weighted Precision / Recall / F1: 98.84% / 98.82% / 98.82%
+Training Duration:         8197.4s (136.62 min)
+Overfitting Analysis:      Healthy generalization (Train-Test gap <= 4%) (Train-Test gap=+1.15%)
+Saved Best Model:          d:\spidermann\SmartAI\training_outputs\models\best_model.keras
+Saved Backend Model:       d:\spidermann\SmartAI\backend\models\onion_disease_model.keras
+
+Model Comparison (Same Untouched 15% Test Set):
+  - Custom Scratch CNN (15 epochs): Test Acc=70.25% | Macro F1=53.14%
+  - MobileNetV2 Transfer CNN (300 epochs): Test Acc=98.82% | Macro F1=95.02%

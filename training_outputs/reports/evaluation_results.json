@@ -1,0 +1,219 @@
+{
+  "classes": [
+    "downy_mildew",
+    "healthy",
+    "purple_blotch",
+    "stemphylium_blight"
+  ],
+  "class_display_names": {
+    "downy_mildew": "Downy Mildew",
+    "healthy": "Healthy",
+    "purple_blotch": "Purple Blotch",
+    "stemphylium_blight": "Stemphylium Blight"
+  },
+  "dataset_split_summary": {
+    "downy_mildew": {
+      "raw_files": 37,
+      "corrupt_removed": 0,
+      "md5_duplicates_removed": 0,
+      "near_dup_clusters": 36,
+      "train_images": 26,
+      "val_images": 5,
+      "test_images": 6
+    },
+    "healthy": {
+      "raw_files": 3440,
+      "corrupt_removed": 0,
+      "md5_duplicates_removed": 503,
+      "near_dup_clusters": 2327,
+      "train_images": 2095,
+      "val_images": 434,
+      "test_images": 408
+    },
+    "purple_blotch": {
+      "raw_files": 847,
+      "corrupt_removed": 0,
+      "md5_duplicates_removed": 0,
+      "near_dup_clusters": 659,
+      "train_images": 588,
+      "val_images": 134,
+      "test_images": 125
+    },
+    "stemphylium_blight": {
+      "raw_files": 1606,
+      "corrupt_removed": 0,
+      "md5_duplicates_removed": 5,
+      "near_dup_clusters": 1235,
+      "train_images": 1137,
+      "val_images": 240,
+      "test_images": 224
+    }
+  },
+  "training_config": {
+    "img_size": [
+      224,
+      224
+    ],
+    "batch_size": 32,
+    "initial_epochs_target": 100,
+    "max_epochs": 300,
+    "early_stopping_patience": 15,
+    "optimizer": "AdamW",
+    "initial_lr": 0.001,
+    "finetune_lr": 3e-05
+  },
+  "total_epochs_completed": 300,
+  "best_epoch": 217,
+  "best_training_accuracy_pct": 100.0,
+  "best_validation_accuracy_pct": 99.02,
+  "best_validation_loss": 0.1692,
+  "final_clean_train_accuracy_pct": 99.97,
+  "final_val_accuracy_pct": 99.02,
+  "final_test_accuracy_pct": 98.82,
+  "final_test_loss": 0.0749,
+  "test_macro_precision_pct": 95.21,
+  "test_macro_recall_pct": 94.85,
+  "test_macro_f1_pct": 95.02,
+  "test_weighted_precision_pct": 98.84,
+  "test_weighted_recall_pct": 98.82,
+  "test_weighted_f1_pct": 98.82,
+  "per_class_accuracy_pct": {
+    "downy_mildew": 83.33,
+    "healthy": 100.0,
+    "purple_blotch": 99.2,
+    "stemphylium_blight": 96.88
+  },
+  "confusion_matrix": [
+    [
+      5,
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      408,
+      0,
+      0
+    ],
+    [
+      1,
+      0,
+      124,
+      0
+    ],
+    [
+      0,
+      7,
+      0,
+      217
+    ]
+  ],
+  "misclassified_count": 9,
+  "misclassified_samples": [
+    {
+      "file": "IMG_4067_jpg.rf.865548288f4b4ab8742a22a1b690733d.jpg",
+      "path": "d:\\spidermann\\SmartAI\\dataset\\onion datasets\\stemphylium Leaf Blight\\IMG_4067_jpg.rf.865548288f4b4ab8742a22a1b690733d.jpg",
+      "true_class": "stemphylium_blight",
+      "predicted_class": "healthy",
+      "true_prob_pct": 28.68,
+      "predicted_prob_pct": 70.15
+    },
+    {
+      "file": "130_jpg.rf.08e051dd7ff0dae36ec08292d6ff74c7.jpg",
+      "path": "d:\\spidermann\\SmartAI\\dataset\\onion datasets\\stemphylium Leaf Blight\\130_jpg.rf.08e051dd7ff0dae36ec08292d6ff74c7.jpg",
+      "true_class": "stemphylium_blight",
+      "predicted_class": "healthy",
+      "true_prob_pct": 34.78,
+      "predicted_prob_pct": 62.68
+    },
+    {
+      "file": "IMG_4067_jpg.rf.c8dd6c3f2d4325cf0d080cffcc96fe0c.jpg",
+      "path": "d:\\spidermann\\SmartAI\\dataset\\onion datasets\\stemphylium Leaf Blight\\IMG_4067_jpg.rf.c8dd6c3f2d4325cf0d080cffcc96fe0c.jpg",
+      "true_class": "stemphylium_blight",
+      "predicted_class": "healthy",
+      "true_prob_pct": 43.19,
+      "predicted_prob_pct": 55.53
+    },
+    {
+      "file": "downy_mildew (23).jpg",
+      "path": "d:\\spidermann\\SmartAI\\dataset\\onion datasets\\Downy mildew\\downy_mildew (23).jpg",
+      "true_class": "downy_mildew",
+      "predicted_class": "purple_blotch",
+      "true_prob_pct": 0.86,
+      "predicted_prob_pct": 88.65
+    },
+    {
+      "file": "IMG_6183_jpg.rf.fa416f3e0372bcd96d8a5ac12f4fe593.jpg",
+      "path": "d:\\spidermann\\SmartAI\\dataset\\onion datasets\\stemphylium Leaf Blight\\IMG_6183_jpg.rf.fa416f3e0372bcd96d8a5ac12f4fe593.jpg",
+      "true_class": "stemphylium_blight",
+      "predicted_class": "healthy",
+      "true_prob_pct": 45.08,
+      "predicted_prob_pct": 51.69
+    },
+    {
+      "file": "IMG_6183_jpg.rf.0402d951d727697cf5f0f310d114c030.jpg",
+      "path": "d:\\spidermann\\SmartAI\\dataset\\onion datasets\\stemphylium Leaf Blight\\IMG_6183_jpg.rf.0402d951d727697cf5f0f310d114c030.jpg",
+      "true_class": "stemphylium_blight",
+      "predicted_class": "healthy",
+      "true_prob_pct": 12.26,
+      "predicted_prob_pct": 85.29
+    },
+    {
+      "file": "IMG_0257_jpg.rf.10ae0c25c957c7ad3a70afc4c1c0423c.jpg",
+      "path": "d:\\spidermann\\SmartAI\\dataset\\onion datasets\\stemphylium Leaf Blight\\IMG_0257_jpg.rf.10ae0c25c957c7ad3a70afc4c1c0423c.jpg",
+      "true_class": "stemphylium_blight",
+      "predicted_class": "healthy",
+      "true_prob_pct": 45.19,
+      "predicted_prob_pct": 53.37
+    },
+    {
+      "file": "purple blotch (10).jpg",
+      "path": "d:\\spidermann\\SmartAI\\dataset\\onion datasets\\Purple blotch\\purple blotch (10).jpg",
+      "true_class": "purple_blotch",
+      "predicted_class": "downy_mildew",
+      "true_prob_pct": 0.44,
+      "predicted_prob_pct": 95.93
+    },
+    {
+      "file": "dr_13_5947.jpg",
+      "path": "d:\\spidermann\\SmartAI\\dataset\\onion datasets\\stemphylium Leaf Blight\\dr_13_5947.jpg",
+      "true_class": "stemphylium_blight",
+      "predicted_class": "healthy",
+      "true_prob_pct": 38.14,
+      "predicted_prob_pct": 59.9
+    }
+  ],
+  "overfitting_analysis": {
+    "train_minus_test_pct": 1.15,
+    "val_minus_test_pct": 0.2,
+    "assessment": "Healthy generalization (Train-Test gap <= 4%)"
+  },
+  "training_duration_sec": 8197.4,
+  "model_comparison": {
+    "baseline_scratch_cnn": {
+      "architecture": "Custom_Scratch_Separable_CNN_224x224",
+      "params": 53524,
+      "epochs_ran": 15,
+      "duration_sec": 881.4,
+      "best_val_accuracy_pct": 74.17,
+      "test_accuracy_pct": 70.25,
+      "test_loss": 0.6879,
+      "macro_precision_pct": 62.95,
+      "macro_recall_pct": 52.23,
+      "macro_f1_pct": 53.14,
+      "per_class_accuracy_pct": {
+        "downy_mildew": 33.33,
+        "healthy": 90.69,
+        "purple_blotch": 26.4,
+        "stemphylium_blight": 58.48
+      }
+    },
+    "mobilenetv2_transfer_cnn": {
+      "architecture": "AgriAI MobileNetV2-CNN (4 Onion Pathology Classes, 224x224)",
+      "params": 2625988,
+      "test_accuracy_pct": 98.82,
+      "macro_f1_pct": 95.02
+    }
+  }
+}
