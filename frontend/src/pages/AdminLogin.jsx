@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useAuth, extractApiError } from '../context/AuthContext';
 import ForgotPasswordModal from '../components/ForgotPasswordModal';
+import { BotanicalAmbientBackdrop } from '../components/MotionPrimitives';
 
 export default function AdminLogin() {
   const navigate = useNavigate();
@@ -75,14 +76,13 @@ export default function AdminLogin() {
   };
 
   return (
-    <div className="min-h-screen relative flex items-center justify-center p-4 sm:p-6 lg:p-8 font-sans selection:bg-emerald-500 selection:text-black bg-[#031208]">
-      {/* Ambient Emerald Backdrop */}
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(16,185,129,0.22),transparent_55%),radial-gradient(circle_at_80%_80%,rgba(34,197,94,0.16),transparent_50%)]" />
-      <div className="absolute inset-0 bg-gradient-to-br from-[#021307]/90 via-[#041d0e]/85 to-[#020d06]/92 backdrop-blur-[6px]" />
+    <div className="min-h-screen relative overflow-hidden flex items-center justify-center p-4 sm:p-6 lg:p-8 font-sans light-botanical-canvas text-slate-900 selection:bg-emerald-600 selection:text-white">
+      {/* Subtle ambient botanical background matching user login page */}
+      <BotanicalAmbientBackdrop theme="light" variant="subtle" />
 
       {/* Main Container - Centered Single Admin Login Card */}
       <div className="relative z-10 w-full max-w-[430px] mx-auto px-4">
-        <div className="w-full bg-white text-gray-800 rounded-[28px] shadow-[0_25px_60px_rgba(0,0,0,0.6)] p-6 sm:p-8 border border-white/20 transition-all">
+        <div className="w-full bg-white/95 backdrop-blur-xl text-gray-800 rounded-[28px] shadow-[0_20px_50px_rgba(16,85,48,0.12)] p-6 sm:p-8 border border-emerald-200/80 transition-all">
 
           {/* Header: Leaf Logo & Title */}
           <div className="text-center mb-5">
