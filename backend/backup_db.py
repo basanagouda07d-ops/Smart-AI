@@ -1,5 +1,5 @@
 """
-AgriAI MongoDB Automated Backup Utility
+AlliumAI MongoDB Automated Backup Utility
 =======================================
 Creates timestamped JSON snapshots of core collections (excluding secret OTPs and
 password hashes by default) inside DATA_DIR/backups/ with retention pruning.

@@ -28,11 +28,11 @@ export default function Home() {
 
   const faqs = [
     {
-      q: 'How does AgriAI detect onion crop diseases?',
-      a: 'AgriAI is powered by a fine-tuned MobileNetV2 Deep Learning Convolutional Neural Network trained on 4,502 field images of onion foliar pathologies, paired with real-time chlorophyll & necrotic lesion pixel verification.'
+      q: 'How does AlliumAI detect onion crop diseases?',
+      a: 'AlliumAI is powered by a fine-tuned MobileNetV2 Deep Learning Convolutional Neural Network trained on 4,502 field images of onion foliar pathologies, paired with real-time chlorophyll & necrotic lesion pixel verification.'
     },
     {
-      q: 'Can AgriAI distinguish between Purple Blotch and Stemphylium Blight?',
+      q: 'Can AlliumAI distinguish between Purple Blotch and Stemphylium Blight?',
       a: 'Yes. Our neural network classifies distinct morphological markers such as concentric violet zonation, spindle vs oval lesion shapes, and spore density patterns directly from your uploaded photograph.'
     },
     {
@@ -41,7 +41,7 @@ export default function Home() {
     },
     {
       q: 'Are the recommended treatments safe for organic export farming?',
-      a: 'AgriAI offers dedicated Organic and Bio-Control tabs containing OMRI-compliant products (such as Trichoderma viride, Bacillus subtilis, and neem formulations) alongside traditional chemical fungicides.'
+      a: 'AlliumAI offers dedicated Organic and Bio-Control tabs containing OMRI-compliant products (such as Trichoderma viride, Bacillus subtilis, and neem formulations) alongside traditional chemical fungicides.'
     }
   ];
 

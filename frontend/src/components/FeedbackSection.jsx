@@ -114,7 +114,7 @@ export default function FeedbackSection({ lightTheme = false }) {
               Trusted by Farmers, Agronomists & Researchers
             </h2>
             <p className={`text-sm sm:text-base leading-relaxed ${lightTheme ? 'text-slate-600' : 'text-gray-300'}`}>
-              Real feedback from onion growers across India who rely on AgriAI to safeguard allium harvests, prevent foliar blight epidemics, and reduce fungicide costs.
+              Real feedback from onion growers across India who rely on AlliumAI to safeguard allium harvests, prevent foliar blight epidemics, and reduce fungicide costs.
             </p>
 
             {/* Quick Rating Summary */}
@@ -158,7 +158,7 @@ export default function FeedbackSection({ lightTheme = false }) {
               <MessageSquare className="w-7 h-7 stroke-[2.2]" />
             </div>
             <div>
-              <h3 className={`text-lg font-bold ${lightTheme ? 'text-slate-900' : 'text-white'}`}>Have you used AgriAI?</h3>
+              <h3 className={`text-lg font-bold ${lightTheme ? 'text-slate-900' : 'text-white'}`}>Have you used AlliumAI?</h3>
               <p className={`text-xs mt-1 max-w-xs ${lightTheme ? 'text-slate-600' : 'text-gray-400'}`}>
                 Share your field diagnostic experience. Your reviews help our deep learning neural network improve for all growers.
               </p>
@@ -292,7 +292,7 @@ export default function FeedbackSection({ lightTheme = false }) {
                 </div>
                 <h3 className={`text-2xl font-black ${lightTheme ? 'text-slate-900' : 'text-white'}`}>Review Published!</h3>
                 <p className={`text-xs max-w-sm mx-auto leading-relaxed ${lightTheme ? 'text-slate-600' : 'text-gray-300'}`}>
-                  Thank you for reviewing AgriAI. Your feedback has been recorded and is now visible on the platform.
+                  Thank you for reviewing AlliumAI. Your feedback has been recorded and is now visible on the platform.
                 </p>
                 <button
                   onClick={() => {
@@ -313,7 +313,7 @@ export default function FeedbackSection({ lightTheme = false }) {
                     <Star className={`w-3.5 h-3.5 ${lightTheme ? 'fill-emerald-600 text-emerald-600' : 'fill-emerald-400 text-emerald-400'}`} /> Share Your Experience
                   </span>
                   <h3 className={`text-xl font-bold tracking-tight mt-1 ${lightTheme ? 'text-slate-900' : 'text-white'}`}>
-                    Review AgriAI Onion Diagnostics
+                    Review AlliumAI Onion Diagnostics
                   </h3>
                   <p className={`text-xs mt-1 ${lightTheme ? 'text-slate-500' : 'text-gray-400'}`}>
                     How was your disease detection experience? Rate our accuracy and advice.

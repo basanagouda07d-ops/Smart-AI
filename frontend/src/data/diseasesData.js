@@ -961,27 +961,27 @@ export const samplePresets = [
     title: 'Purple Blotch Sample',
     diseaseId: 'purple_blotch',
     image: '/images/samples/sample-purple-blotch.jpg',
-    source: 'AgriAI Augmented Dataset'
+    source: 'AlliumAI Augmented Dataset'
   },
   {
     id: 'sample-stemphylium',
     title: 'Stemphylium Blight Sample',
     diseaseId: 'stemphylium_blight',
     image: '/images/samples/sample-stemphylium.jpg',
-    source: 'AgriAI Augmented Dataset'
+    source: 'AlliumAI Augmented Dataset'
   },
   {
     id: 'sample-iris-yellow',
     title: 'Iris Yellow Virus Sample',
     diseaseId: 'iris_yellow_virus',
     image: '/images/samples/sample-iris-yellow.jpg',
-    source: 'AgriAI Augmented Dataset'
+    source: 'AlliumAI Augmented Dataset'
   },
   {
     id: 'sample-healthy',
     title: 'Healthy Foliage Sample',
     diseaseId: 'healthy',
     image: '/images/samples/sample-healthy.jpg',
-    source: 'AgriAI Control Benchmark'
+    source: 'AlliumAI Control Benchmark'
   }
 ];

@@ -1,5 +1,5 @@
 /**
- * Comprehensive Regional Language Translations for AgriAI Precision Onion Platform.
+ * Comprehensive Regional Language Translations for AlliumAI Precision Onion Platform.
  * Covers English, Hindi, Kannada, Marathi, and Gujarati to support grassroots farmers across
  * India's primary onion growing belts (Maharashtra, Karnataka, Gujarat, Madhya Pradesh, etc.).
  */

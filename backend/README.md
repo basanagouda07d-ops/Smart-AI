@@ -1,6 +1,6 @@
-# AgriAI Onion Disease Detection Backend API (Python FastAPI)
+# AlliumAI Onion Disease Detection Backend API (Python FastAPI)
 
-This is the lightweight backend service providing deep vision inference endpoints for the AgriAI React application.
+This is the lightweight backend service providing deep vision inference endpoints for the AlliumAI React application.
 
 ---
 

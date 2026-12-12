@@ -1,5 +1,5 @@
 /**
- * AgriAI Onion Foliage & Crop Image Validation Engine
+ * AlliumAI Onion Foliage & Crop Image Validation Engine
  *
  * Analyzes uploaded images against statistical chromatic & morphological profiles
  * derived from the deduplicated Allium cepa dataset.

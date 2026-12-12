@@ -254,7 +254,7 @@ export default function ForgotPasswordModal({ isOpen, onClose, initialEmail = ''
             <div>
               <p className={`font-semibold ${lightTheme ? 'text-emerald-900' : 'text-emerald-300'}`}>Verification Email Dispatched</p>
               <p className={`text-[11px] leading-relaxed mt-0.5 ${lightTheme ? 'text-slate-600' : 'text-gray-300'}`}>
-                Check your Gmail inbox for the 6-digit code from <strong>AgriAI Account Security</strong>. Enter the code in the box below to reset your password.
+                Check your Gmail inbox for the 6-digit code from <strong>AlliumAI Account Security</strong>. Enter the code in the box below to reset your password.
               </p>
             </div>
           </div>

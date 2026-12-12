@@ -34,7 +34,7 @@ export default function TreatmentCard({ disease }) {
   const shopGuide = locDisease.shopkeeperGuide || disease.shopkeeperGuide || baseDisease?.shopkeeperGuide;
 
   const handleCopy = () => {
-    let text = `AgriAI Shopkeeper Prescription / ${locDisease.name} (${locDisease.scientificName || disease.scientificName})\n`;
+    let text = `AlliumAI Shopkeeper Prescription / ${locDisease.name} (${locDisease.scientificName || disease.scientificName})\n`;
     if (shopGuide?.simpleProblem) {
       text += `Problem: ${shopGuide.simpleProblem}\n`;
     }

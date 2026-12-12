@@ -1,4 +1,4 @@
-# AgriAI - AI-Powered Onion Disease Detection Platform
+# AlliumAI - AI-Powered Onion Disease Detection Platform
 
 A modern, high-precision web application designed to detect, diagnose, and treat onion foliar diseases using deep learning computer vision and precision agronomic protocols.
 

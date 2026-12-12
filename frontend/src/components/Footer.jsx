@@ -36,7 +36,7 @@ export default function Footer({ lightTheme = false }) {
               </div>
               <div>
                 <span className={`text-2xl font-black tracking-tight ${lightTheme ? 'text-slate-900' : 'text-white'}`}>
-                  Agri<span className={lightTheme ? 'text-emerald-700' : 'text-emerald-400'}>AI</span>
+                  Allium<span className={lightTheme ? 'text-emerald-700' : 'text-emerald-400'}>AI</span>
                 </span>
                 <p className={`text-xs font-medium ${lightTheme ? 'text-emerald-700' : 'text-emerald-400/80'}`}>Smart Farming. Better Tomorrow.</p>
               </div>
@@ -104,7 +104,7 @@ export default function Footer({ lightTheme = false }) {
             <div className={`space-y-2.5 text-sm ${lightTheme ? 'text-slate-600' : 'text-gray-400'}`}>
               <div className="flex items-center gap-2.5">
                 <Phone className={`w-4 h-4 flex-shrink-0 ${lightTheme ? 'text-emerald-600' : 'text-emerald-400'}`} />
-                <span>+91 7795360201 AGRI-AI-HELP</span>
+                <span>+91 7795360201 ALLIUM-AI-HELP</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <Mail className={`w-4 h-4 flex-shrink-0 ${lightTheme ? 'text-emerald-600' : 'text-emerald-400'}`} />
@@ -112,7 +112,7 @@ export default function Footer({ lightTheme = false }) {
               </div>
               <div className="flex items-center gap-2.5">
                 <MapPin className={`w-4 h-4 flex-shrink-0 ${lightTheme ? 'text-emerald-600' : 'text-emerald-400'}`} />
-                <span>AgriAI Technology Park Mudhol, Bagalkote, Karnataka</span>
+                <span>AlliumAI Technology Park Mudhol, Bagalkote, Karnataka</span>
               </div>
             </div>
           </div>
@@ -122,7 +122,7 @@ export default function Footer({ lightTheme = false }) {
         {/* Bottom copyright & disclaimer */}
         <div className={`pt-8 flex flex-col md:flex-row items-center justify-between gap-4 text-xs ${lightTheme ? 'text-slate-500' : 'text-gray-500'}`}>
           <div>
-            © {new Date().getFullYear()} AgriAI Systems. All rights reserved.
+            © {new Date().getFullYear()} AlliumAI Systems. All rights reserved.
           </div>
           <div className={`flex items-center gap-1.5 ${lightTheme ? 'text-slate-600' : 'text-gray-400'}`}>
             <span>Built for smarter, sustainable onion farming</span>

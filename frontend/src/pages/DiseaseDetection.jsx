@@ -652,7 +652,7 @@ export default function DiseaseDetection() {
                     Strict Onion Foliage &amp; Clarity Standard:
                   </h5>
                   <p className="leading-relaxed">
-                    AgriAI only scans <strong>clear, sharp images of Allium cepa (onion) leaves or plants</strong>. Blurry, dark, low-resolution photos and non-onion subjects (vehicles, people, objects, screenshots, or other plants) are automatically rejected.
+                    AlliumAI only scans <strong>clear, sharp images of Allium cepa (onion) leaves or plants</strong>. Blurry, dark, low-resolution photos and non-onion subjects (vehicles, people, objects, screenshots, or other plants) are automatically rejected.
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 font-mono text-[11px] text-slate-600">
                     <div>• Foliage detected: <span className="text-red-700 font-bold">{validationError.vegetationRatio}%</span></div>
@@ -1024,7 +1024,7 @@ export default function DiseaseDetection() {
                     Official Crop Diagnostic Certificate
                   </h3>
                   <p className="text-xs text-emerald-700 font-mono">
-                    Certificate ID: AGRI-AI-DIAG-{Math.floor(100000 + Math.random() * 900000)} &bull; {new Date().toLocaleDateString()}
+                    Certificate ID: ALLIUM-AI-DIAG-{Math.floor(100000 + Math.random() * 900000)} &bull; {new Date().toLocaleDateString()}
                   </p>
                 </div>
               </div>
@@ -1076,7 +1076,7 @@ export default function DiseaseDetection() {
             <div className="flex items-center justify-between border-t border-emerald-100 pt-4">
               <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 font-medium">
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Verified by AgriAI Deep Vision v2.0</span>
+                <span>Verified by AlliumAI Deep Vision v2.0</span>
               </div>
 
               <div className="flex items-center gap-2">

@@ -84,7 +84,7 @@ export default function Navbar({ lightTheme = false }) {
               <div className="flex flex-col">
                 <div className="flex items-center gap-1.5">
                   <span className={`text-2xl font-extrabold tracking-tight font-sans ${lightTheme ? 'text-slate-900' : 'text-white'}`}>
-                    Agri<span className={lightTheme ? 'text-emerald-700' : 'text-emerald-400'}>AI</span>
+                    Allium<span className={lightTheme ? 'text-emerald-700' : 'text-emerald-400'}>AI</span>
                   </span>
                   <span className={`text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full border ${
                     lightTheme

@@ -1,5 +1,5 @@
 """
-AgriAI Permanent Administrator Credentials & Security Configuration
+AlliumAI Permanent Administrator Credentials & Security Configuration
 ===================================================================
 Reads administrator credentials from environment variables (ADMIN_EMAIL /
 ADMIN_PASSWORD_HASH / ADMIN_PASSWORD) first for cloud deployments, falling back
@@ -80,9 +80,9 @@ def _build_safe_admin_profile(admin_email: str) -> Dict[str, Any]:
     return {
         "id": "usr_admin_portal",
         "email": admin_email,
-        "full_name": "AgriAI System Administrator",
+        "full_name": "AlliumAI System Administrator",
         "role": "Administrator",
-        "farm_name": "AgriAI Operations Center",
+        "farm_name": "AlliumAI Operations Center",
         "acreage": "Enterprise Core",
         "region": "Central Control",
         "auth_provider": "admin_portal",

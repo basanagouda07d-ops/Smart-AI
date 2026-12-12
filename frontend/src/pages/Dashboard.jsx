@@ -1536,7 +1536,7 @@ export default function Dashboard() {
                               {/* Right: Action Buttons */}
                               <div className="flex items-center gap-2 self-end md:self-auto flex-wrap">
                                 <a
-                                  href={`mailto:${req.email}?subject=Re: AgriAI Agronomy Support Inquiry`}
+                                  href={`mailto:${req.email}?subject=Re: AlliumAI Agronomy Support Inquiry`}
                                   className="px-3 py-1.5 rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50 text-xs font-bold flex items-center gap-1.5 transition-colors"
                                 >
                                   <Mail className="w-3.5 h-3.5 text-emerald-600" />
@@ -1776,7 +1776,7 @@ export default function Dashboard() {
           <span>Smart Agriculture for a Better Tomorrow</span>
         </div>
       </footer>
-
+      
       {/* Detail Modal */}
       <AnimatePresence>
         {viewDetailModal && (

@@ -90,7 +90,7 @@ _CORS_ORIGIN_REGEX = (
 )
 
 app = FastAPI(
-    title="AgriAI Onion Disease Detection Backend API",
+    title="AlliumAI Onion Disease Detection Backend API",
     description="Deep learning neural network inference endpoints with hardened JWT authentication and persistent storage.",
     version="4.2.0",
     docs_url=None if is_production_env() else "/docs",
@@ -663,26 +663,26 @@ def send_otp_email_with_status(recipient_email: str, otp_code: str) -> Tuple[boo
     Dispatches a professional OTP email to the registered Gmail account via HTTPS API or SMTP.
     Returns (True, None) on success or (False, safe_error_reason) on failure.
     """
-    subject = f"{otp_code} is your AgriAI Password Reset Code"
+    subject = f"{otp_code} is your AlliumAI Password Reset Code"
     plain_text = (
-        f"AgriAI Security Verification\n\n"
+        f"AlliumAI Security Verification\n\n"
         f"Your 6-Digit Password Reset Code is: {otp_code}\n\n"
         f"This code is valid for 10 minutes. If you did not request a password reset, "
         f"you can safely ignore this email.\n\n"
-        f"- AgriAI Onion Vision Diagnostics Team"
+        f"- AlliumAI Onion Vision Diagnostics Team"
     )
     html_body = f"""<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AgriAI Password Reset Code</title>
+  <title>AlliumAI Password Reset Code</title>
 </head>
 <body style="margin:0;padding:24px;background-color:#0f172a;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
   <div style="max-width:540px;margin:0 auto;background:#1e293b;border-radius:24px;border:1px solid #334155;padding:36px 32px;box-shadow:0 20px 40px rgba(0,0,0,0.5);">
     <div style="text-align:center;margin-bottom:28px;">
       <div style="display:inline-block;width:56px;height:56px;line-height:56px;background:linear-gradient(135deg, #10b981, #059669);color:#ffffff;border-radius:18px;font-size:26px;box-shadow:0 8px 20px rgba(16,185,129,0.35);">🌿</div>
-      <h2 style="color:#f8fafc;margin:14px 0 4px 0;font-size:22px;font-weight:700;letter-spacing:-0.5px;">AgriAI Onion Health</h2>
+      <h2 style="color:#f8fafc;margin:14px 0 4px 0;font-size:22px;font-weight:700;letter-spacing:-0.5px;">AlliumAI Onion Health</h2>
       <p style="color:#94a3b8;font-size:13px;margin:0;">Account Security & Recovery System</p>
     </div>
     
@@ -700,14 +700,14 @@ def send_otp_email_with_status(recipient_email: str, otp_code: str) -> Tuple[boo
     </p>
 
     <div style="border-top:1px solid #334155;padding-top:20px;text-align:center;">
-      <p style="color:#64748b;font-size:11px;margin:0;">&copy; 2026 AgriAI Onion Vision Diagnostics &bull; Secure Real-Time Disease Detection</p>
+      <p style="color:#64748b;font-size:11px;margin:0;">&copy; 2026 AlliumAI Onion Vision Diagnostics &bull; Secure Real-Time Disease Detection</p>
     </div>
   </div>
 </body>
 </html>"""
 
     ok, reason = _send_transactional_email(
-        sender_name="AgriAI Account Security",
+        sender_name="AlliumAI Account Security",
         subject=subject,
         to_addrs=[recipient_email],
         plain_text=plain_text,
@@ -726,14 +726,14 @@ def send_welcome_registration_email(recipient_email: str, full_name: str) -> boo
     """
     Dispatches a welcome email when a user registers on the website.
     """
-    subject = "Welcome to AgriAI! You have registered to the website"
+    subject = "Welcome to AlliumAI! You have registered to the website"
     plain_text = (
         f"Hello {full_name},\n\n"
-        f"You have registered to the website: AgriAI Onion Foliage Disease Detection Platform.\n\n"
+        f"You have registered to the website: AlliumAI Onion Foliage Disease Detection Platform.\n\n"
         f"Your account ({recipient_email}) is now active and verified.\n"
         f"You can now log in, upload foliage images, detect crop diseases in real-time, and view analytical insights.\n\n"
         f"Access your account anytime at: {FRONTEND_URL}\n\n"
-        f"- AgriAI Onion Vision Diagnostics Team"
+        f"- AlliumAI Onion Vision Diagnostics Team"
     )
     safe_full_name = esc(full_name)
     safe_recipient = esc(recipient_email)
@@ -742,13 +742,13 @@ def send_welcome_registration_email(recipient_email: str, full_name: str) -> boo
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Welcome to AgriAI</title>
+  <title>Welcome to AlliumAI</title>
 </head>
 <body style="margin:0;padding:24px;background-color:#0f172a;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
   <div style="max-width:540px;margin:0 auto;background:#1e293b;border-radius:24px;border:1px solid #334155;padding:36px 32px;box-shadow:0 20px 40px rgba(0,0,0,0.5);">
     <div style="text-align:center;margin-bottom:28px;">
       <div style="display:inline-block;width:56px;height:56px;line-height:56px;background:linear-gradient(135deg, #10b981, #059669);color:#ffffff;border-radius:18px;font-size:26px;box-shadow:0 8px 20px rgba(16,185,129,0.35);">🌿</div>
-      <h2 style="color:#f8fafc;margin:14px 0 4px 0;font-size:22px;font-weight:700;letter-spacing:-0.5px;">Welcome to AgriAI</h2>
+      <h2 style="color:#f8fafc;margin:14px 0 4px 0;font-size:22px;font-weight:700;letter-spacing:-0.5px;">Welcome to AlliumAI</h2>
       <p style="color:#94a3b8;font-size:13px;margin:0;">Onion Foliage Disease Diagnostics & Crop Intelligence</p>
     </div>
     
@@ -771,14 +771,14 @@ def send_welcome_registration_email(recipient_email: str, full_name: str) -> boo
     </p>
 
     <div style="border-top:1px solid #334155;padding-top:20px;text-align:center;">
-      <p style="color:#64748b;font-size:11px;margin:0;">&copy; 2026 AgriAI Onion Vision Diagnostics &bull; All rights reserved.</p>
+      <p style="color:#64748b;font-size:11px;margin:0;">&copy; 2026 AlliumAI Onion Vision Diagnostics &bull; All rights reserved.</p>
     </div>
   </div>
 </body>
 </html>"""
 
     ok, reason = _send_transactional_email(
-        sender_name="AgriAI Onion Health",
+        sender_name="AlliumAI Onion Health",
         subject=subject,
         to_addrs=[recipient_email],
         plain_text=plain_text,
@@ -794,16 +794,16 @@ def send_login_notification_email(recipient_email: str, full_name: str, login_ti
     """
     Dispatches a security notification email when a user successfully logs in to the website.
     """
-    subject = "Security Alert: You have successfully logged in to AgriAI"
+    subject = "Security Alert: You have successfully logged in to AlliumAI"
     plain_text = (
         f"Hello {full_name},\n\n"
-        f"This is a confirmation that you have successfully logged in to your account on the AgriAI website.\n\n"
+        f"This is a confirmation that you have successfully logged in to your account on the AlliumAI website.\n\n"
         f"Account: {recipient_email}\n"
         f"Time of Login: {login_time}\n"
         f"Status: You are registered to the website and your session is active.\n\n"
         f"If this was you, no action is needed.\n"
         f"If you did not authorize this login, please reset your password immediately at: {FRONTEND_URL}\n\n"
-        f"- AgriAI Account Security Team"
+        f"- AlliumAI Account Security Team"
     )
     html_body = f"""<!DOCTYPE html>
 <html>
@@ -817,13 +817,13 @@ def send_login_notification_email(recipient_email: str, full_name: str, login_ti
     <div style="text-align:center;margin-bottom:28px;">
       <div style="display:inline-block;width:56px;height:56px;line-height:56px;background:linear-gradient(135deg, #3b82f6, #1d4ed8);color:#ffffff;border-radius:18px;font-size:26px;box-shadow:0 8px 20px rgba(59,130,246,0.35);">🔐</div>
       <h2 style="color:#f8fafc;margin:14px 0 4px 0;font-size:22px;font-weight:700;letter-spacing:-0.5px;">Account Login Notification</h2>
-      <p style="color:#94a3b8;font-size:13px;margin:0;">AgriAI Security Alert</p>
+      <p style="color:#94a3b8;font-size:13px;margin:0;">AlliumAI Security Alert</p>
     </div>
     
     <div style="background:rgba(15, 23, 42, 0.6);border:1.5px solid #3b82f6;border-radius:18px;padding:22px;margin-bottom:24px;">
       <p style="color:#93c5fd;font-size:16px;font-weight:700;margin:0 0 6px 0;">You have successfully logged in to the website</p>
       <p style="color:#cbd5e1;font-size:13px;line-height:1.6;margin:0;">
-        Hello <strong style="color:#ffffff;">{esc(full_name)}</strong>, you have successfully logged in to the AgriAI Onion Disease Detection website.
+        Hello <strong style="color:#ffffff;">{esc(full_name)}</strong>, you have successfully logged in to the AlliumAI Onion Disease Detection website.
       </p>
     </div>
 
@@ -839,14 +839,14 @@ def send_login_notification_email(recipient_email: str, full_name: str, login_ti
     </p>
 
     <div style="border-top:1px solid #334155;padding-top:20px;text-align:center;">
-      <p style="color:#64748b;font-size:11px;margin:0;">&copy; 2026 AgriAI Onion Vision Diagnostics &bull; Account Protection</p>
+      <p style="color:#64748b;font-size:11px;margin:0;">&copy; 2026 AlliumAI Onion Vision Diagnostics &bull; Account Protection</p>
     </div>
   </div>
 </body>
 </html>"""
 
     ok, reason = _send_transactional_email(
-        sender_name="AgriAI Security Alert",
+        sender_name="AlliumAI Security Alert",
         subject=subject,
         to_addrs=[recipient_email],
         plain_text=plain_text,
@@ -876,9 +876,9 @@ def send_admin_login_report_email(admin_email: str, login_time: str) -> bool:
     reporting total registered users, logged-in user counts, scan metrics, and recent user activity.
     """
     stats = get_user_activity_summary()
-    subject = f"📊 AgriAI Admin Report: {stats['total_registered']} Registered Users, {stats['unique_logged_in']} Logged In"
+    subject = f"📊 AlliumAI Admin Report: {stats['total_registered']} Registered Users, {stats['unique_logged_in']} Logged In"
     plain_text = (
-        f"AgriAI Administrator Briefing\n"
+        f"AlliumAI Administrator Briefing\n"
         f"=====================================\n"
         f"Login Timestamp: {login_time}\n"
         f"Administrator: {admin_email}\n\n"
@@ -888,7 +888,7 @@ def send_admin_login_report_email(admin_email: str, login_time: str) -> bool:
         f"- Logins Today: {stats['logins_today']}\n"
         f"- Total Foliar Scans Processed: {stats['total_scans']} ({stats['healthy_scans']} healthy, {stats['diseased_scans']} diseased)\n\n"
         f"All administrator operations strictly authenticated via admin.txt.\n\n"
-        f"- AgriAI Security & Operations Team"
+        f"- AlliumAI Security & Operations Team"
     )
 
     user_rows_html = ""
@@ -908,7 +908,7 @@ def send_admin_login_report_email(admin_email: str, login_time: str) -> bool:
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AgriAI Administrator Briefing</title>
+  <title>AlliumAI Administrator Briefing</title>
 </head>
 <body style="margin:0;padding:24px;background-color:#090d16;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f8fafc;">
   <div style="max-width:640px;margin:0 auto;background:#131c2e;border-radius:24px;border:1px solid #1e293b;padding:36px 32px;box-shadow:0 20px 50px rgba(0,0,0,0.6);">
@@ -916,7 +916,7 @@ def send_admin_login_report_email(admin_email: str, login_time: str) -> bool:
     <!-- Header -->
     <div style="text-align:center;margin-bottom:28px;">
       <div style="display:inline-block;width:60px;height:60px;line-height:60px;background:linear-gradient(135deg, #10b981, #047857);color:#ffffff;border-radius:20px;font-size:30px;box-shadow:0 8px 25px rgba(16,185,129,0.4);">🛡️</div>
-      <h2 style="color:#ffffff;margin:16px 0 4px 0;font-size:24px;font-weight:800;letter-spacing:-0.5px;">AgriAI Administrator Gateway</h2>
+      <h2 style="color:#ffffff;margin:16px 0 4px 0;font-size:24px;font-weight:800;letter-spacing:-0.5px;">AlliumAI Administrator Gateway</h2>
       <p style="color:#94a3b8;font-size:13px;margin:0;">Executive System Status & Platform Activity Report</p>
     </div>
 
@@ -983,7 +983,7 @@ def send_admin_login_report_email(admin_email: str, login_time: str) -> bool:
     <!-- Footer -->
     <div style="border-top:1px solid #1e293b;padding-top:20px;text-align:center;">
       <p style="color:#64748b;font-size:11px;margin:0;">
-        &copy; 2026 AgriAI Onion Vision Diagnostics Operations Center &bull; Confidential Administrative Briefing
+        &copy; 2026 AlliumAI Onion Vision Diagnostics Operations Center &bull; Confidential Administrative Briefing
       </p>
     </div>
 
@@ -993,7 +993,7 @@ def send_admin_login_report_email(admin_email: str, login_time: str) -> bool:
 
     recipients = _admin_notification_recipients(admin_email)
     ok, reason = _send_transactional_email(
-        sender_name="AgriAI Operations Control",
+        sender_name="AlliumAI Operations Control",
         subject=subject,
         to_addrs=recipients,
         plain_text=plain_text,
@@ -1018,7 +1018,7 @@ def send_support_request_admin_notification(req_dict: dict) -> bool:
     message_text = esc(req_dict.get("message", "No message content"))
     created_at = esc(req_dict.get("created_at", datetime.now().strftime("%Y-%m-%d %H:%M:%S")))
 
-    subject = f"🌱 [AgriAI Support] New Agronomy Request from {full_name}"
+    subject = f"🌱 [AlliumAI Support] New Agronomy Request from {full_name}"
     plain_text = (
         f"New Agronomy Support Request Submitted\n\n"
         f"Requester: {full_name}\n"
@@ -1091,7 +1091,7 @@ def send_support_request_admin_notification(req_dict: dict) -> bool:
 
     <div style="border-top:1px solid #1e293b;padding-top:20px;text-align:center;">
       <p style="color:#64748b;font-size:11px;margin:0;">
-        &copy; 2026 AgriAI Onion Vision Diagnostics Operations Center &bull; Automated Support Notification
+        &copy; 2026 AlliumAI Onion Vision Diagnostics Operations Center &bull; Automated Support Notification
       </p>
     </div>
   </div>
@@ -1100,7 +1100,7 @@ def send_support_request_admin_notification(req_dict: dict) -> bool:
 
     recipients = _admin_notification_recipients(admin_email)
     ok, reason = _send_transactional_email(
-        sender_name="AgriAI Agronomy Desk",
+        sender_name="AlliumAI Agronomy Desk",
         subject=subject,
         to_addrs=recipients,
         plain_text=plain_text,
@@ -1127,7 +1127,7 @@ def send_feedback_admin_notification(fb_dict: dict) -> bool:
     created_at = fb_dict.get("created_at", datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     stars_str = "★" * rating + "☆" * (5 - rating)
 
-    subject = f"⭐ [AgriAI Review] New {rating}-Star Feedback from {user_name}"
+    subject = f"⭐ [AlliumAI Review] New {rating}-Star Feedback from {user_name}"
     plain_text = (
         f"New Grower Review & Feedback Received!\n\n"
         f"Reviewer: {user_name}\n"
@@ -1194,7 +1194,7 @@ def send_feedback_admin_notification(fb_dict: dict) -> bool:
 
     <div style="border-top:1px solid #1e293b;padding-top:20px;text-align:center;">
       <p style="color:#64748b;font-size:11px;margin:0;">
-        &copy; 2026 AgriAI Onion Vision Diagnostics Operations Center &bull; Automated Feedback Alert
+        &copy; 2026 AlliumAI Onion Vision Diagnostics Operations Center &bull; Automated Feedback Alert
       </p>
     </div>
   </div>
@@ -1203,7 +1203,7 @@ def send_feedback_admin_notification(fb_dict: dict) -> bool:
 
     recipients = _admin_notification_recipients(admin_email)
     ok, reason = _send_transactional_email(
-        sender_name="AgriAI Grower Feedback",
+        sender_name="AlliumAI Grower Feedback",
         subject=subject,
         to_addrs=recipients,
         plain_text=plain_text,
@@ -1775,20 +1775,20 @@ def read_root(request: Request):
         safe_frontend = esc(FRONTEND_URL)
         html_content = f"""<!DOCTYPE html>
 <html lang="en">
-<head><meta charset="UTF-8"><title>AgriAI Backend Service</title></head>
+<head><meta charset="UTF-8"><title>AlliumAI Backend Service</title></head>
 <body style="font-family:system-ui,sans-serif;background:#020c06;color:#e5e7eb;padding:36px;">
   <div style="max-width:720px;margin:0 auto;background:#061e12;border:1px solid #166534;border-radius:16px;padding:24px;">
     <div style="margin-bottom:10px;">{mongo_badge}</div>
-    <h1 style="margin:0 0 8px 0;color:#fff;">AgriAI Onion Pathology API</h1>
+    <h1 style="margin:0 0 8px 0;color:#fff;">AlliumAI Onion Pathology API</h1>
     <p style="color:#9ca3af;font-size:14px;">Service online. User scans and administrative diagnostics require authenticated JWT clearance.</p>
-    <p style="margin-top:18px;"><a href="{safe_frontend}" style="display:inline-block;padding:10px 18px;background:#10b981;color:#021308;font-weight:bold;text-decoration:none;border-radius:8px;">Open AgriAI Web App &rarr;</a></p>
+    <p style="margin-top:18px;"><a href="{safe_frontend}" style="display:inline-block;padding:10px 18px;background:#10b981;color:#021308;font-weight:bold;text-decoration:none;border-radius:8px;">Open AlliumAI Web App &rarr;</a></p>
   </div>
 </body>
 </html>"""
         return HTMLResponse(content=html_content, status_code=200)
 
     return {
-        "service": "AgriAI Onion Disease Classifier API",
+        "service": "AlliumAI Onion Disease Classifier API",
         "status": "online",
         "model_loaded": model is not None,
         "model_type": arch,
@@ -2399,7 +2399,7 @@ def admin_login(data: AdminLoginSchema, request: Request, response: Response, ba
         "full_name": perm_admin["full_name"],
         "email": perm_admin["email"],
         "password_hash": hash_password(pwd),
-        "farm_name": perm_admin.get("farm_name", "AgriAI Operations Center"),
+        "farm_name": perm_admin.get("farm_name", "AlliumAI Operations Center"),
         "acreage": perm_admin.get("acreage", "Enterprise Core"),
         "region": perm_admin.get("region", "Central Control"),
         "role": perm_admin.get("role", "Administrator"),
@@ -2437,7 +2437,7 @@ def admin_login(data: AdminLoginSchema, request: Request, response: Response, ba
         "fullName": user_row.get("full_name", "System Administrator"),
         "email": user_row["email"],
         "role": user_row.get("role", "Administrator"),
-        "farmName": user_row.get("farm_name", "AgriAI Operations Center"),
+        "farmName": user_row.get("farm_name", "AlliumAI Operations Center"),
     }
 
     login_time = datetime.now().strftime("%B %d, %Y at %I:%M %p")
@@ -2807,7 +2807,7 @@ def delete_support_request(req_id: str, request: Request, admin: dict = Depends(
 # ==========================================
 @app.post("/api/feedback")
 def submit_feedback(data: FeedbackCreateSchema, request: Request, background_tasks: BackgroundTasks):
-    """Public endpoint: receives grower ratings and reviews about AgriAI platform."""
+    """Public endpoint: receives grower ratings and reviews about AlliumAI platform."""
     enforce_rate_limit(request, "feedback", limit=6, window_seconds=600)
 
     clean_name = sanitize_text_field(data.userName, 120)

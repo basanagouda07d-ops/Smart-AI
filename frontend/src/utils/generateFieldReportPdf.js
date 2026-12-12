@@ -112,7 +112,7 @@ export function generateFieldReportPdf(scanData, customOptions = {}) {
 
   // 6. Build the printable document title
   const cleanDiseaseTag = (typeof diseaseName === 'string' ? diseaseName : 'onion_crop').replace(/[^a-zA-Z0-9]/g, '_');
-  const reportDocTitle = `AgriAI_Field_Report_${scanId}_${cleanDiseaseTag}`;
+  const reportDocTitle = `AlliumAI_Field_Report_${scanId}_${cleanDiseaseTag}`;
 
   // 7. Compose HTML structure
   const htmlContent = `<!DOCTYPE html>
@@ -697,7 +697,7 @@ export function generateFieldReportPdf(scanData, customOptions = {}) {
         <line x1="16" y1="17" x2="8" y2="17"></line>
         <polyline points="10 9 9 9 8 9"></polyline>
       </svg>
-      <span>AgriAI Official Onion Pathology Field Report &bull; ${scanId}</span>
+      <span>AlliumAI Official Onion Pathology Field Report &bull; ${scanId}</span>
     </div>
     <div class="actions">
       <button class="screen-btn screen-btn-primary" onclick="window.print()">
@@ -723,7 +723,7 @@ export function generateFieldReportPdf(scanData, customOptions = {}) {
     <table class="header-table">
       <tr>
         <td style="vertical-align: top;">
-          <h1 class="brand-title">AgriAI Onion Crop Medicine & Fertilizer Slip</h1>
+          <h1 class="brand-title">AlliumAI Onion Crop Medicine & Fertilizer Slip</h1>
           <p class="brand-subtitle">Easy Prescription Sheet for Fertilizer & Agro Shopkeepers</p>
           <div class="doc-type-badge">${t('presentToDealer')}</div>
         </td>
@@ -910,12 +910,12 @@ export function generateFieldReportPdf(scanData, customOptions = {}) {
             <circle cx="50" cy="50" r="46" fill="#f0fdf4" stroke="#059669" stroke-width="2" stroke-dasharray="3,2" />
             <circle cx="50" cy="50" r="40" fill="none" stroke="#059669" stroke-width="1.5" />
             <circle cx="50" cy="50" r="24" fill="#059669" />
-            <text x="50" y="47" font-size="7" font-weight="900" fill="#ffffff" text-anchor="middle">AGRIAI</text>
+            <text x="50" y="47" font-size="7" font-weight="900" fill="#ffffff" text-anchor="middle">ALLIUMAI</text>
             <text x="50" y="56" font-size="6" font-weight="700" fill="#a7f3d0" text-anchor="middle">VERIFIED</text>
           </svg>
         </td>
         <td style="vertical-align: middle; padding-left: 10px;">
-          <div style="font-weight: 800; color: #064e3b; font-size: 10.5px;">AGRIAI FIELD PRESCRIPTION SUMMARY</div>
+          <div style="font-weight: 800; color: #064e3b; font-size: 10.5px;">ALLIUMAI FIELD PRESCRIPTION SUMMARY</div>
           <div style="font-size: 9px; color: #4b5563;">
             Lesion Damage: <strong>${lesionArea}%</strong> &bull; Green Health: <strong>${chlorophyllIndex}%</strong> &bull; Leaf Cover: <strong>${foliarCoverage}%</strong>
           </div>

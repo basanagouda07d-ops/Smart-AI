@@ -131,7 +131,7 @@ export default function AboutContact() {
               </div>
               <h3 className="text-xl font-bold text-slate-900">Message Dispatched!</h3>
               <p className="text-xs text-slate-600 max-w-sm mx-auto">
-                Thank you for contacting AgriAI. An agricultural specialist will review your inquiry and follow up within 24 hours.
+                Thank you for contacting AlliumAI. An agricultural specialist will review your inquiry and follow up within 24 hours.
               </p>
               <button
                 onClick={() => setSubmitted(false)}
@@ -269,7 +269,7 @@ export default function AboutContact() {
                 </div>
                 <div>
                   <div className="text-[11px] text-slate-500 font-medium">Research Center & Test Plots</div>
-                  <div className="text-sm font-bold text-slate-900">AgriAI Technology Park</div>
+                  <div className="text-sm font-bold text-slate-900">AlliumAI Technology Park</div>
                   <div className="text-[10px] text-slate-600">BGMIT Mudhol, Bagalkote, Karnataka, India</div>
                 </div>
               </div>

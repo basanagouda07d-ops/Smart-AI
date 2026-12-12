@@ -1,5 +1,5 @@
 """
-AgriAI Security Core Module
+AlliumAI Security Core Module
 ===========================
 Centralized security utilities covering:
 - Secret validation & CSPRNG helpers
